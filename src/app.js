@@ -121,16 +121,23 @@ function varChips(){const el=$('#pVars');if(!el)return;const v=varsFor('AUDIT');
   el.innerHTML=`<p class="note">The transcript and calibration rules are inserted automatically. ${filled.length} of ${user.length} CRM variables are filled; the rest go in as UNKNOWN, which tells the audit to work them out from the transcript.</p><details style="margin-top:6px"><summary class="note" style="cursor:pointer">Show variables</summary><div class="chips" style="margin-top:6px">${user.map(k=>`<span class="tag ${filled.includes(k)?'on':''}" data-tip="${esc(filled.includes(k)?String(v[k]).slice(0,120):'UNKNOWN')}">{{${esc(k)}}}</span>`).join('')}</div></details>`;
   $('#pState').textContent=edited()?`Edited: runs are labelled ${verLabel()}.`:`Unedited ${VERSION} prompt.`;$('#pReset').disabled=!edited()}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const elapsed=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?`${s}s`:`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`};
 async function ask(input,prog,ctl){
   if(!ctl)ctl=abortCtl=new AbortController();
-  prog&&prog('GPT is reading the transcript and rubric…');
-  const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input}),signal:ctl.signal});
-  const body=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(body.error||`GPT request failed (${r.status})`);
-  let t=String(body.text||'').trim().replace(/^\`\`\`(?:json)?\\s*/,'').replace(/\`\`\`\\s*$/,'');
-  const a=t.indexOf('{'),b=t.lastIndexOf('}');
-  if(a<0||b<a)throw new Error('GPT did not return JSON. Try again.');
-  return JSON.parse(t.slice(a,b+1));
+  const started=performance.now();let phase='Waiting for GPT to start';
+  const show=t=>{phase=String(t);prog&&prog(`${phase} · ${elapsed(performance.now()-started)}`)};
+  show('GPT is reading the transcript and rubric');
+  const clock=setInterval(()=>show(phase),1000);
+  try{
+    const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input}),signal:ctl.signal});
+    const body=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(body.error||`GPT request failed (${r.status})`);
+    show(`GPT response received; parsing JSON${body.timing?.upstream_ms?` (${elapsed(body.timing.upstream_ms)})`:''}`);
+    let t=String(body.text||'').trim().replace(/^\`\`\`(?:json)?\\s*/,'').replace(/\`\`\`\\s*$/,'');
+    const a=t.indexOf('{'),b=t.lastIndexOf('}');
+    if(a<0||b<a)throw new Error('GPT did not return JSON. Try again.');
+    return JSON.parse(t.slice(a,b+1));
+  }finally{clearInterval(clock)}
 }
 
 /* ---------- audit: fill the rubric ---------- */
@@ -176,7 +183,7 @@ function normAudit(j){if(j.route&&!j.segment)j.segment=typeof j.route==='string'
   j.rows=RB.rows.map(d=>by[d.id]||{id:d.id,applies:'',outcome:'',missing:true});
   j.call_facts=(j.call_facts||[]).map(f=>({...f,n:+String(f.n||f.id||'').replace(/\D/g,'')}));return j}
 async function runAudit(o={}){
-  readForm();const progEl=$('#auditProg');const say=o.prog||(t=>progEl.textContent=t);
+  readForm();const auditStarted=performance.now(),progEl=$('#auditProg');const say=o.prog||(t=>progEl.textContent=t);let completed=false;
   if(!S.transcript.trim()){$('#auditErr').textContent=S.trimmed?'This call\'s transcript was removed after its report went to Drive. Add the transcript again to fill the rubric again.':'Add or paste a transcript first.';return false}
   if(!RB||!PROMPT){$('#auditErr').textContent='The rubric and prompt are still loading. Try again in a moment.';return false}
   if(!S.vars.CALL_ID){S.vars.CALL_ID='CALL-'+Date.now().toString(36).toUpperCase();fillForm()}
@@ -186,9 +193,9 @@ async function runAudit(o={}){
     const j=await fullAudit(S,t=>say(t));
     say('Saving the filled rubric…');
     S.audit=j;S.latest=null;S.fw=FW;S.old=false;S.ver=verLabel();S.cmp=null;S.edges=[];S.log=[{t:'base',text:`Baseline audit with ${verLabel()}: rubric filled, no manual audit yet.`}];
-    FILT='all';AV='base';await saveCall();renderAll();if(!o.quiet)show('audit');recordReport(S,S.audit,REPORTS.some(r=>r.callKey===S.id)?'Re-filled':'Filled');return true
+    FILT='all';AV='base';await saveCall();renderAll();if(!o.quiet)show('audit');recordReport(S,S.audit,REPORTS.some(r=>r.callKey===S.id)?'Re-filled':'Filled');completed=true;return true
   }catch(e){const m=e.code==='not_granted'?'Permission to ask GPT was declined.':e.name==='AbortError'||e.code==='aborted'?'Stopped.':(e.message||String(e));$('#auditErr').textContent=m;if(o.prog)o.prog('Failed: '+m);return false}
-  finally{$('#runAudit').disabled=false;progEl.classList.remove('pulse');progEl.textContent=''}
+  finally{$('#runAudit').disabled=false;progEl.classList.remove('pulse');progEl.textContent=completed?`Completed in ${elapsed(performance.now()-auditStarted)}.`:'';if(completed)setTimeout(()=>{if(progEl&&!progEl.classList.contains('pulse'))progEl.textContent=''},8000)}
 }
 const stCls=s=>({'Pass':'Pass','Normal Fail':'NF','Critical Fail':'CF','NA':'NA','Needs CRM':'CRM'}[s]||'X');
 const stamp=s=>`<span class="st ${stCls(s)}">${esc(s||'—')}</span>`;
@@ -1210,11 +1217,12 @@ for(const z of[$('#drop'),$('#transcript')]){z.addEventListener('dragover',e=>{e
   z.addEventListener('drop',async e=>{e.preventDefault();z.classList.remove('drag');if(z.id==='drop'){const fs=await filesFromDrop(e.dataTransfer);if(fs.length)ingest(fs)}else if(e.dataTransfer.files.length)ingest(e.dataTransfer.files)})}
 
 /* ---------- start ---------- */
+const bootStarted=performance.now();let bootClock=setInterval(()=>{$('#dbNote').textContent=`Loading prompt and rubric · ${elapsed(performance.now()-bootStarted)}`},1000);
 try{localStorage.removeItem('aqa-draft');localStorage.removeItem('aqa-prompt')}catch(_){}
-renderForm();fillForm();renderAll();show('overview');$('#dbNote').textContent='Running GPT locally; calls and rules stay in this browser unless a database is configured.';
+renderForm();fillForm();renderAll();show('overview');$('#dbNote').textContent='Loading prompt and rubric…';
 const loadAsset=(name,parse)=>{const embedded=window.__AQA_ASSETS__&&window.__AQA_ASSETS__[name];if(embedded!==undefined)return Promise.resolve(parse(embedded));return fetch(name).then(r=>{if(!r.ok)throw new Error(`${name} returned ${r.status}`);return r.text()}).then(parse)};
 const filesReady=Promise.all([loadAsset('prompt.txt',x=>x),loadAsset('rubric.json',x=>typeof x==='string'?JSON.parse(x):x)]).then(([p,rb])=>{PROMPT_DEFAULT=p;let saved=null;try{saved=localStorage.getItem('aqa-prompt-'+FW)}catch(_){}PROMPT=saved||p;$('#promptTa').value=PROMPT;RB=rb;FIELDS=fieldsFromRB(rb);renderForm();fillForm();if(!EDGES){EDGES=EDGES_SAVED=rb.edgeText||'';$('#edgeTa').value=EDGES}edgeState();varChips();renderAll()}).catch(e=>{$('#auditErr').textContent=e.message||'Could not load the QA prompt or rubric file.';LOADING=false;renderAll()});
- filesReady.then(()=>{LOADING=false;renderAll()});
+ filesReady.then(()=>{LOADING=false;clearInterval(bootClock);$('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · GPT calls run through the local server`;renderAll()});
 }
 
 
