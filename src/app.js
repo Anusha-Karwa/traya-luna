@@ -131,7 +131,7 @@ async function ask(input,prog,ctl){
   try{
     const r=await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input}),signal:ctl.signal});
     const body=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(body.error||`GPT request failed (${r.status})`);
+    if(!r.ok)throw Object.assign(new Error(body.error||`GPT request failed (${r.status})`),{code:body.code||''});
     show(`GPT response received; parsing JSON${body.timing?.upstream_ms?` (${elapsed(body.timing.upstream_ms)})`:''}`);
     let t=String(body.text||'').trim().replace(/^\`\`\`(?:json)?\\s*/,'').replace(/\`\`\`\\s*$/,'');
     const a=t.indexOf('{'),b=t.lastIndexOf('}');
@@ -1130,6 +1130,7 @@ async function auditState(st,prog,ctl){if(!String(st.transcript||'').trim())thro
 /* fill the rubric for many calls, a few at a time; each call is audited on its own with its own fields */
 async function runBatch(keys){if(!Array.isArray(keys))keys=IDX.filter(c=>c.stage==='Uploaded').sort((a,b)=>(a.created||0)-(b.created||0)).map(c=>c.key);
   keys=keys.filter(k=>!['queued','running'].includes(BSTAT[k]?.state));if(!keys.length)return;
+  try{const r=await fetch('/api/status');const s=await r.json();if(!s.configured){for(const k of keys)BSTAT[k]={state:'failed',msg:'OPENAI_API_KEY is not set'};renderPipeline();$('#batchProg').textContent='Cannot start: OPENAI_API_KEY is not set.';return}}catch(_){/* the individual request will show the server error */}
   for(const k of keys)BSTAT[k]={state:'queued',msg:'Waiting'};
   if(batching){BQ.push(...keys);renderPipeline();return}
   BQ=[...keys];batching=true;stopBatch=false;BATCH_CTL=new AbortController();$('#batchStop').hidden=false;renderPipeline();const pr=$('#batchProg');pr.classList.add('pulse');let done=0,failed=0;
@@ -1141,7 +1142,7 @@ async function runBatch(keys){if(!Array.isArray(keys))keys=IDX.filter(c=>c.stage
           await auditState(st,t=>{BSTAT[key].msg=t;const el=document.querySelector(`[data-bst="${CSS.escape(key)}"]`);if(el)el.textContent=t},callCtl);
           BSTAT[key]={state:'done',msg:'Filled'};done++;if(S.id===key&&!running)loadState(JSON.parse(JSON.stringify(st)));break}
         catch(e){if(stopBatch||e?.name==='AbortError'||e?.code==='aborted'){BSTAT[key]={state:'failed',msg:stopBatch?'Stopped':(e.message||'Cancelled')};break}
-          if(attempt===2||e?.code==='not_granted'){BSTAT[key]={state:'failed',msg:e.message||String(e)};failed++}else BSTAT[key].msg='Retrying once…'}}
+          if(attempt===2||['not_granted','missing_api_key','invalid_model'].includes(e?.code)){BSTAT[key]={state:'failed',msg:e.message||String(e)};failed++}else BSTAT[key].msg='Retrying once…'}}
       BATCH_CTL.signal.removeEventListener('abort',stopCall);
       renderPipeline();tick()}};
   try{await Promise.all(Array.from({length:N},worker))}
@@ -1224,8 +1225,9 @@ const bootStarted=performance.now();let bootClock=setInterval(()=>{$('#dbNote').
 try{localStorage.removeItem('aqa-draft');localStorage.removeItem('aqa-prompt')}catch(_){}
 renderForm();fillForm();renderAll();show('overview');$('#dbNote').textContent='Loading prompt and rubric…';
 const loadAsset=(name,parse)=>{const embedded=window.__AQA_ASSETS__&&window.__AQA_ASSETS__[name];if(embedded!==undefined)return Promise.resolve(parse(embedded));return fetch(name).then(r=>{if(!r.ok)throw new Error(`${name} returned ${r.status}`);return r.text()}).then(parse)};
+async function checkServerStatus(){try{const r=await fetch('/api/status');const s=await r.json();if(!s.configured)$('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · GPT key missing — set OPENAI_API_KEY`;else $('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · GPT model ${s.model}`}catch(_){$('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · local GPT server status unavailable`}}
 const filesReady=Promise.all([loadAsset('prompt.txt',x=>x),loadAsset('rubric.json',x=>typeof x==='string'?JSON.parse(x):x)]).then(([p,rb])=>{PROMPT_DEFAULT=p;let saved=null;try{saved=localStorage.getItem('aqa-prompt-'+FW)}catch(_){}PROMPT=saved||p;$('#promptTa').value=PROMPT;RB=rb;FIELDS=fieldsFromRB(rb);renderForm();fillForm();if(!EDGES){EDGES=EDGES_SAVED=rb.edgeText||'';$('#edgeTa').value=EDGES}edgeState();varChips();renderAll()}).catch(e=>{$('#auditErr').textContent=e.message||'Could not load the QA prompt or rubric file.';LOADING=false;renderAll()});
- filesReady.then(()=>{LOADING=false;clearInterval(bootClock);$('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · GPT calls run through the local server`;renderAll()});
+ filesReady.then(()=>{LOADING=false;clearInterval(bootClock);$('#dbNote').textContent=`Ready in ${elapsed(performance.now()-bootStarted)} · checking GPT server`;renderAll();checkServerStatus()});
 }
 
 
