@@ -12,6 +12,21 @@ It runs as a local web app with a small Python server and the OpenAI Responses A
 4. **Manual comparison and feedback loop:** recall (true pass ÷ (true pass + false fail)) and specificity (true fail ÷ (true fail + false pass)) against the manual auditor; each mismatch is diagnosed and turned into a calibration rule (CAL-xxx).
 5. **Reports:** every filled rubric becomes a report. Its PDF is saved to a Google Drive folder and one summary row, with a link to the PDF, is added to a Google Sheet. Once the report is in Drive the call's transcript is removed from the dashboard to save space (calls with a manual audit keep it for the loop).
 
+## Manual auditor workflow
+
+The **Auto vs manual sheet** page accepts the auditor's Google Sheet or `.xlsx`, matches calls by Case ID, and attaches the manual verdicts without replacing the auto audit. The **Manual & loop** page then compares auto and manual outcomes, calculates agreement/recall/specificity, and runs the calibration feedback loop. The dashboard also supports exporting new auto-audit rows in the auditor's parameter-wise sheet format.
+
+## Running locally
+
+Set `OPENAI_API_KEY` and start the server from the project root:
+
+```powershell
+$env:OPENAI_API_KEY="your_key"
+python server.py
+```
+
+Open `http://127.0.0.1:8000/`. Set `OPENAI_MODEL` to override the default model.
+
 ## Repository layout
 
 | Path | What it is |
@@ -23,6 +38,9 @@ It runs as a local web app with a small Python server and the OpenAI Responses A
 | `src/extra.css` | Additional styles |
 | `src/body.html` | Page layout |
 | `src/app.js` | The application: pipeline, audit, scoring, comparison and loop, reports, Drive and Sheets |
+| `calibration/calibration_rules.json` | Calibration rules exported from the dashboard feedback loop |
+| `calibration/calibration_rules_block.txt` | Calibration rules in prompt-insertion format |
+| `server.py` | Local OpenAI Responses API proxy; keeps the API key out of the browser |
 | `src/transcript-loader.js` | Reads transcript files (LeadVision JSON, subtitles, CSV, Word), detects the language, marks long silences |
 | `src/assemble.py` | Builds `app/index.html` from `src/` |
 | `build/build_prompt.py` | Builds `app/prompt.txt` and `app/rubric.json` from the framework and the BAU forms |
