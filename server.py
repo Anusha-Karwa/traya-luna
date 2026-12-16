@@ -30,7 +30,8 @@ class Handler(SimpleHTTPRequestHandler):
             prompt = payload.get("input", "")
             key = os.environ.get("OPENAI_API_KEY")
             if not key:
-                raise RuntimeError("OPENAI_API_KEY is not set")
+                self.reply(503, {"error": "OPENAI_API_KEY is not set", "code": "missing_api_key"})
+                return
             body = json.dumps({"model": MODEL, "input": prompt, "max_output_tokens": 12000}).encode()
             upstream_started = time.perf_counter()
             req = urllib.request.Request(
@@ -58,6 +59,12 @@ class Handler(SimpleHTTPRequestHandler):
             }})
         except Exception as exc:
             self.reply(500, {"error": str(exc)})
+
+    def do_GET(self):
+        if self.path == "/api/status":
+            self.reply(200, {"configured": bool(os.environ.get("OPENAI_API_KEY")), "model": MODEL})
+            return
+        super().do_GET()
 
     def reply(self, status, payload):
         data = json.dumps(payload).encode()
