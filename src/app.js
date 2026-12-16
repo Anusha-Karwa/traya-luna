@@ -389,6 +389,7 @@ async function makePdf0(ctx,q={sc:1.4,jpg:0.72}){let host=null;
 /* ---------- reports log: every filled rubric is kept and appended to the team's Google Sheet ---------- */
 const SHEET_ID='16SF1-SbQHkAuLsnTOhRZoj9t9SKYFxVw31huH2LCn-w',SHEET_URL='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/edit';
 const PDF_FOLDER='1qeuP4T4EGoKvO_EKT135F4BiwH-IMVnG',PDF_FOLDER_URL='https://drive.google.com/drive/folders/'+PDF_FOLDER;let FILE_ARGS=null;
+const REPORT_EXPORTS=false; // GPT mode keeps audits local; it never downloads or uploads legacy reports.
 let mcpNS=null,REPORTS=[],REP_OPEN=null,REP_LOADED=false;
 const safeCell=x=>{if(x==null)return'';if(typeof x==='number'||typeof x==='boolean')return x;const t=String(x).slice(0,45000);return /^[=+\-@]/.test(t)?"'"+t:t};
 const flagsOf=r=>[r.human_review&&'Human review',r.confidence==='Low'&&'Low confidence',r.transcript_risk&&'Transcript risk',r.g7_screen&&'Shown on screen'].filter(Boolean);
@@ -400,7 +401,7 @@ function makeReport(st,a,kind){const{sc,B,res}=repSummary({audit:a});const t=Dat
 const repIndex=R=>{const{rid,callKey,callId,file,folder,created,kind,ver,route,form,earned,possible,crit,normal,review,sheet,pdf,autoSheet}=R;return{rid,callKey,callId,file,folder,created,kind,ver,route,form,earned,possible,crit,normal,review,sheet,pdf:pdf||null,autoSheet:autoSheet||null,sig:R.sig||'',coach:R.vars?.COACH||'',store:R.vars?.STORE||''}};
 async function saveReport(R){if(!db)return;try{await db.doc('reportidx/'+R.rid).set(repIndex(R));await db.doc('reports/'+R.rid).set(JSON.parse(JSON.stringify(R)))}catch(e){R.saveErr=e.message;$('#dbNote').textContent='Report not saved: '+e.message}}
 const sigOf=a=>{let h=0;const t=JSON.stringify((a?.rows||[]).map(r=>[r.id,r.outcome,r.evidence||'',r.timestamp||'']));for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h.toString(36)+':'+t.length};
-async function recordReport(st,a,kind){if(!a)return null;const sig=sigOf(a);const last=REPORTS.find(x=>x.callId===(st.vars.CALL_ID||''));if(last&&last.sig===sig)return last;const R=makeReport(st,a,kind);R.sig=sig;REPORTS.unshift(R);renderReports();await saveReport(R);if(kind!=='After calibration')addAutoRow(R);return R}
+async function recordReport(st,a,kind){if(!a)return null;const sig=sigOf(a);const last=REPORTS.find(x=>x.callId===(st.vars.CALL_ID||''));if(last&&last.sig===sig)return last;const R=makeReport(st,a,kind);R.sig=sig;REPORTS.unshift(R);renderReports();await saveReport(R);if(REPORT_EXPORTS&&kind!=='After calibration')addAutoRow(R);return R}
 function sheetRows(R){const{res,sc,B}=repSummary(R),v=R.vars||{},when=new Date(R.created).toLocaleString();const ids=o=>res.filter(r=>r.outcome===o).map(r=>r.id).join(', ');
   const link=R.pdf?.url||(R.pdf?.error?'PDF not uploaded: '+R.pdf.error:'');
   return[['Reports',[[R.rid,when,R.callId,R.file,R.folder,v.COACH||'',v.STORE||'',v.AUDIT_DATE||'',R.route||'',R.ver,R.kind,B?`${B.earned} / ${B.possible}`:'',B?B.lost.length:'',sc.critical_fail,sc.normal_fail,ids('Critical Fail'),ids('Normal Fail'),res.filter(r=>flagsOf(r).length).length,res.filter(r=>r.outcome==='Needs CRM').length,link]]]]}
@@ -442,7 +443,7 @@ async function uploadDoc(R){const html=reportDocHtml({a:normAudit(JSON.parse(JSO
 const SHEET_ERR={server_not_connected:'Google Sheets is not connected for you: add it in the local GPT dashboard Settings → Connectors',needs_reauth:'Reconnect Google Sheets in the local GPT dashboard Settings → Connectors',not_in_manifest:'Google Sheets was not allowed for this page',approval_required:'Needs your approval to write to the sheet',blocked_by_policy:'Writing to Google Sheets is unavailable here',tool_error:'Google Sheets refused the write (check you can edit the sheet)',selection_required:'Choose which Google Sheets connection to use when the local GPT dashboard asks'};
 async function appendTabs(spec,tabs){/* writes each tab once; a tab already written is never written again */const parts=spec.parts||(spec.parts={});
   for(const[tab,vals]of tabs){if(parts[tab]||!vals.length)continue;await mcpNS.callTool('Google Sheets','append_values',{spreadsheetId:SHEET_ID,range:"'"+tab+"'!A1",values:vals.map(r=>r.map(safeCell))});parts[tab]=true}}
-async function sendToSheet(R,manual){if(R.sheet?.status==='synced')return;R.sheet=R.sheet||{parts:{}};
+async function sendToSheet(R,manual){if(!REPORT_EXPORTS){R.sheet={status:'disabled',error:'External report downloads are disabled for GPT audits.'};renderReports();return}if(R.sheet?.status==='synced')return;R.sheet=R.sheet||{parts:{}};
   if(!mcpNS){R.sheet={...R.sheet,status:'pending',error:'Google Drive and Sheets are not available in this view: open the dashboard on the local GPT dashboard'};renderReports();return}
   R.sheet.status='sending';R.sheet.error='';renderReports();
   try{if(!R.pdf?.url){R.sheet.step='Saving the report to Drive…';renderReports();
@@ -1135,11 +1136,13 @@ async function runBatch(keys){if(!Array.isArray(keys))keys=IDX.filter(c=>c.stage
   const N=Math.max(1,Math.min(5,+($('#conc')?.value||3)));
   const tick=()=>{const run=Object.values(BSTAT).filter(x=>x.state==='running').length;pr.textContent=`${done} filled${failed?`, ${failed} failed`:''} · ${run} running · ${BQ.length} waiting`};
   const worker=async()=>{while(BQ.length&&!stopBatch){const key=BQ.shift();BSTAT[key]={state:'running',msg:'Opening…'};renderPipeline();tick();
+      const callCtl=new AbortController(),stopCall=()=>callCtl.abort();BATCH_CTL.signal.addEventListener('abort',stopCall,{once:true});
       for(let attempt=1;attempt<=2;attempt++){try{const st=await loadCallState(key);if(!st)throw new Error('This call is no longer saved.');
-          await auditState(st,t=>{BSTAT[key].msg=t;const el=document.querySelector(`[data-bst="${CSS.escape(key)}"]`);if(el)el.textContent=t},BATCH_CTL);
+          await auditState(st,t=>{BSTAT[key].msg=t;const el=document.querySelector(`[data-bst="${CSS.escape(key)}"]`);if(el)el.textContent=t},callCtl);
           BSTAT[key]={state:'done',msg:'Filled'};done++;if(S.id===key&&!running)loadState(JSON.parse(JSON.stringify(st)));break}
-        catch(e){if(stopBatch||e?.name==='AbortError'||e?.code==='aborted'){BSTAT[key]={state:'failed',msg:'Stopped'};break}
+        catch(e){if(stopBatch||e?.name==='AbortError'||e?.code==='aborted'){BSTAT[key]={state:'failed',msg:stopBatch?'Stopped':(e.message||'Cancelled')};break}
           if(attempt===2||e?.code==='not_granted'){BSTAT[key]={state:'failed',msg:e.message||String(e)};failed++}else BSTAT[key].msg='Retrying once…'}}
+      BATCH_CTL.signal.removeEventListener('abort',stopCall);
       renderPipeline();tick()}};
   try{await Promise.all(Array.from({length:N},worker))}
   finally{for(const k of BQ)BSTAT[k]={state:'failed',msg:'Stopped'};BQ=[];batching=false;pr.classList.remove('pulse');$('#batchStop').hidden=true;pr.textContent=`${done} filled${failed?`, ${failed} failed (the reason is on each row)`:''}${stopBatch?', stopped':''}.`;renderAll()}}
