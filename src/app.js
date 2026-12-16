@@ -276,7 +276,6 @@ function rubricTsv(a){const seg=segOf(a);return['#\tCheck\tApplies?\tOutcome\tRu
 /* ---------- xlsx ---------- */
 function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('Could not load '+src.split('/').pop()));document.head.appendChild(e)})}
 async function downloadXlsx(btn){const err=$('#xlsxErr');err.textContent='';
-  if(!downloads){err.textContent='Downloads are not available in this view. Use “Copy as rows” instead.';return}
   try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
     const a=viewAudit(),seg=segOf(a),rk=rkOf(seg),sc=scoreOf(scored(a),rk),wb=XLSX.utils.book_new();
     const add=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name)};
@@ -289,7 +288,7 @@ async function downloadXlsx(btn){const err=$('#xlsxErr');err.textContent='';
     const rs=Object.values(RULES).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
     if(rs.length)add('Calibration rules',[['CAL ID','Row','Type','Rule','Status','From call','Date','Flags'],...rs.map(r=>[r.id,r.row,r.type,r.text,r.status,r.callId,r.date,(r.flags||[]).join(', ')])],[10,8,14,80,12,16,12,16]);
     const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
-    await downloads.save({filename:`Filled rubric ${String(S.vars.CALL_ID||'call').replace(/[\\/:*?"<>|]/g,'-')}.xlsx`,data:new Uint8Array(buf)});
+    await saveDownload(`Filled rubric ${String(S.vars.CALL_ID||'call').replace(/[\\/:*?"<>|]/g,'-')}.xlsx`,buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     btn.textContent='Saved';setTimeout(()=>btn.textContent='Download filled rubric (.xlsx)',2200)}
   catch(e){if(e?.code==='declined')return;err.textContent=e?.code==='rate_limited'?'A save is already open: finish it, then try again.':'Could not create the file: '+(e?.message||e)}}
 
@@ -699,14 +698,16 @@ async function loopAll(){if(LOOPALL){LOOPALL.stop=true;$('#loopAll').textContent
 async function compareAll(){const ready=IDX.filter(c=>c.man&&['Rubric filled'].includes(c.stage));if(!ready.length)return;const b=$('#cmpAll');b.disabled=true;let n=0;
   for(const c of ready){b.textContent=`Comparing ${++n} of ${ready.length}…`;const st=await loadCallState(c.key);if(!st?.audit||!st.manualRows?.length)continue;compareState(st);await saveCall(st);recordComparison(st,'Compared');const br=BULK?.res.find(x=>x.key===c.key);if(br&&st.cmp){const C=conf(st.cmp.rows,'base');br.status='Compared';br.cmpr={agree:pc1(C.tp+C.tn,C.tp+C.fn+C.tn+C.fp),...C}};if(S.id===st.id&&!running)loadState(JSON.parse(JSON.stringify(st)))}
   b.disabled=false;renderBulk();renderAll();if(BULK&&db)try{await db.doc('meta/bulk').set(JSON.parse(JSON.stringify(BULK)))}catch(_){}}
-async function templateManual(){if(!downloads){$('#bulkInfo').textContent='Downloads are not available in this view.';return}if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+function saveBrowserFile(filename,data,mime='application/octet-stream'){const blob=new Blob([data],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return true}
+async function saveDownload(filename,data,mime='application/octet-stream'){if(downloads){try{await downloads.save({filename,data:new Uint8Array(data)});return true}catch(e){if(e?.code==='declined')return false}}return saveBrowserFile(filename,data,mime)}
+async function templateManual(){if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
   const onAny=id=>['1','2'].some(k=>formOf(k)?.items.some(i=>i.rows.includes(id)));const ids=RB.rows.map(r=>r.id).filter(onAny);
   const calls=[...IDX].filter(c=>!c.old).sort((a,b)=>(a.created||0)-(b.created||0));
   const head=['Case ID','Route','Coach','Store',...ids.map(id=>`${id} ${checkName(id)}`),'Comments'];
   const rows=calls.map(c=>[c.id,c.seg||'',c.coach||'',c.store||'',...ids.map(()=>''),'']);
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=head.map((h,i)=>({wch:i<4?24:14}));ws['!freeze']={xSplit:1,ySplit:1};XLSX.utils.book_append_sheet(wb,ws,'Manual audit');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['How to fill this sheet'],['One row per call. "Case ID" must match the call in the dashboard (its Call ID, which is the transcript file name).'],['Each check column takes: Pass, Fail (or Normal Fail), Critical Fail, or NA. Leave a cell blank if the manual auditor did not score that check.'],['For a comment on one check, add a column named "<check number> comment", e.g. "4.9 comment".'],['You can also use one row per check instead: columns Case ID, Check (number or name), Outcome, Comment.'],[''],['Check','Name','Route 1 form','Routes 2-3 form'],...ids.map(id=>[id,checkName(id),lineOf(id,'1').map(i=>i.pno).join(', ')||'–',lineOf(id,'2').map(i=>i.pno).join(', ')||'–'])]),'How to fill');
-  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});try{await downloads.save({filename:'Manual QA audit – all calls.xlsx',data:new Uint8Array(buf)})}catch(e){if(e?.code!=='declined')$('#bulkInfo').textContent='Could not save the template: '+(e.message||e)}}
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});try{await saveDownload('Manual QA audit – all calls.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(e){$('#bulkInfo').textContent='Could not save the template: '+(e.message||e)}}
 function renderBulk(){const el=$('#bulkOut');if(!el)return;const ready=IDX.filter(c=>c.man&&c.stage==='Rubric filled').length;const b=$('#cmpAll');if(b){b.textContent=`Compare all with their manual audits (${ready})`;b.disabled=!ready}
   if(!BULK){el.innerHTML='';return}
   el.innerHTML=`<div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Case ID</th><th>Matched call</th><th class="num">Checks read</th><th>Status</th><th class="num">Agreement</th><th class="num">False fails</th><th class="num">False passes</th></tr></thead><tbody>${BULK.res.map(r=>`<tr><td><b>${esc(r.caseId)}</b><div class="note">${esc(r.sheet||'')}</div></td><td>${r.key?esc(r.call):'<span class="bad">–</span>'}</td><td class="num">${r.rows.length}</td><td class="${r.key?(r.ready?'ok':'note'):'bad'}">${esc(r.status)}</td><td class="num">${r.cmpr?r.cmpr.agree+'%':'–'}</td><td class="num">${r.cmpr?r.cmpr.fn:'–'}</td><td class="num">${r.cmpr?r.cmpr.fp:'–'}</td></tr>`).join('')}</tbody></table></div>${BULK.res.some(r=>r.cmpr)?(()=>{const T=BULK.res.filter(r=>r.cmpr).reduce((t,r)=>{for(const k of['tp','fn','tn','fp'])t[k]+=r.cmpr[k];return t},{tp:0,fn:0,tn:0,fp:0});return `<p class="note"><b>All compared calls:</b> ${pc1(T.tp+T.tn,T.tp+T.fn+T.tn+T.fp)}% of checks agree · ${T.fn} false fails (auto failed, auditor passed) · ${T.fp} false passes (auto passed, auditor failed). Open a call in “2 · Manual &amp; loop” to see each check and run the feedback loop on it; every comparison is also added to the Comparisons tab of the reports Google Sheet.</p>`})():''}`}
@@ -837,7 +838,7 @@ function renderGt(){const el=$('#gtOut');if(!el)return;if(!GTOUT){el.innerHTML='
 /* a new Google Sheet with the auto and the manual verdict side by side, differences highlighted */
 const gtSame=(v,m)=>(/Fail/.test(v)===(m!=='Pass'&&m!=='NA'))&&((v==='NA')===(m==='NA'));
 async function gtCombined(){const G=GTOUT,info=$('#gtInfo');if(!G?.comb?.length){info.textContent='Load the manual auditor’s sheet first.';return}
-  if(!mcpNS){info.textContent='Google Drive and Sheets are not available in this view: open the dashboard on the local GPT dashboard.';return}
+  if(!mcpNS){info.textContent='Google Sheets is not connected here; downloading the combined workbook instead.';await gtDownload(true);return}
   const P=G.parNames,M=G.metaHead.length,W=M+P.length*2+2;
   const h1=[...G.metaHead],h2=G.metaHead.map(()=>'');for(const p of P){h1.push(p,'');h2.push('Auto QA Status','Manual QA Status')}h1.push('Parameters matching','Differences (auto / manual)');h2.push('','');
   const rows=G.comb.map(c=>[...c.meta.map(x=>String(x??'')),...c.pairs.flat(),c.agree,c.diff]);
@@ -859,11 +860,11 @@ async function gtCombined(){const G=GTOUT,info=$('#gtInfo');if(!G?.comb?.length)
     await mcpNS.callTool('Google Sheets','update_spreadsheet',{spreadsheetId:id,requests:req});
     G.sheetUrl=`https://docs.google.com/spreadsheets/d/${id}/edit`;info.textContent=`Combined sheet created: ${title}.`;renderGt()}
   catch(e){info.textContent='Could not make the combined sheet: '+(SHEET_ERR[e?.code]||e?.message||String(e))}finally{info.classList.remove('pulse')}}
-async function gtDownload(){const G=GTOUT;if(!G)return;if(!downloads){$('#gtInfo').textContent='Downloads are not available in this view.';return}
+async function gtDownload(combined=false){const G=GTOUT;if(!G)return;
   if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet(G.out);ws['!cols']=(G.out[G.hi]||[]).map((h,i)=>({wch:i<5?16:Math.min(28,Math.max(10,String(h).length))}));XLSX.utils.book_append_sheet(wb,ws,String(G.tab).slice(0,31));
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  try{await downloads.save({filename:`${String(G.name).replace(/[\\/:*?"<>|]/g,'-').slice(0,80)} – auto filled.xlsx`,data:new Uint8Array(buf)})}catch(e){if(e?.code!=='declined')$('#gtInfo').textContent='Could not save the file: '+(e.message||e)}}
+  try{await saveDownload(`${String(G.name).replace(/[\\/:*?"<>|]/g,'-').slice(0,80)} – ${combined?'auto vs manual':'auto filled'}.xlsx`,buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(combined)$('#gtInfo').textContent='Combined workbook downloaded. Upload it to Google Sheets to create a new spreadsheet.'}catch(e){$('#gtInfo').textContent='Could not save the file: '+(e.message||e)}}
 async function runCompare(){
   readForm();if(!S.audit){$('#cmpErr').textContent='Fill the rubric first (step 1).';return}
   if(!S.manualRows&&!S.manual.trim()){$('#cmpErr').textContent='Load the manual auditor’s filled rubric, or paste their results.';return}
@@ -1215,4 +1216,5 @@ const loadAsset=(name,parse)=>{const embedded=window.__AQA_ASSETS__&&window.__AQ
 const filesReady=Promise.all([loadAsset('prompt.txt',x=>x),loadAsset('rubric.json',x=>typeof x==='string'?JSON.parse(x):x)]).then(([p,rb])=>{PROMPT_DEFAULT=p;let saved=null;try{saved=localStorage.getItem('aqa-prompt-'+FW)}catch(_){}PROMPT=saved||p;$('#promptTa').value=PROMPT;RB=rb;FIELDS=fieldsFromRB(rb);renderForm();fillForm();if(!EDGES){EDGES=EDGES_SAVED=rb.edgeText||'';$('#edgeTa').value=EDGES}edgeState();varChips();renderAll()}).catch(e=>{$('#auditErr').textContent=e.message||'Could not load the QA prompt or rubric file.';LOADING=false;renderAll()});
  filesReady.then(()=>{LOADING=false;renderAll()});
 }
+
 
