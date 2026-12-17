@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 APP = ROOT / "app"
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.3-astra")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -28,6 +29,20 @@ class Handler(SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
             prompt = payload.get("input", "")
+            gemini_key = os.environ.get("GEMINI_API_KEY")
+            if gemini_key:
+                body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"maxOutputTokens": 12000}}).encode()
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={gemini_key}"
+                req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+                upstream_started = time.perf_counter()
+                with urllib.request.urlopen(req, timeout=300) as response:
+                    result = json.loads(response.read())
+                upstream_ms = round((time.perf_counter() - upstream_started) * 1000)
+                text = "".join(part.get("text", "") for item in result.get("candidates", []) for part in item.get("content", {}).get("parts", []) if part.get("text"))
+                if not text:
+                    raise RuntimeError(result.get("error", {}).get("message", "Gemini returned no text"))
+                self.reply(200, {"text": text, "model": GEMINI_MODEL, "provider": "gemini", "timing": {"request_ms": round((time.perf_counter() - started) * 1000), "upstream_ms": upstream_ms, "input_chars": len(prompt), "output_chars": len(text)}})
+                return
             key = os.environ.get("OPENAI_API_KEY")
             if not key:
                 self.reply(503, {"error": "OPENAI_API_KEY is not set", "code": "missing_api_key"})
@@ -51,7 +66,7 @@ class Handler(SimpleHTTPRequestHandler):
                     for part in item.get("content", [])
                     if part.get("type") == "output_text"
                 )
-            self.reply(200, {"text": text, "model": MODEL, "timing": {
+            self.reply(200, {"text": text, "model": MODEL, "provider": "openai", "timing": {
                 "request_ms": round((time.perf_counter() - started) * 1000),
                 "upstream_ms": upstream_ms,
                 "input_chars": len(prompt),
@@ -62,7 +77,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/status":
-            self.reply(200, {"configured": bool(os.environ.get("OPENAI_API_KEY")), "model": MODEL})
+            gemini = bool(os.environ.get("GEMINI_API_KEY"))
+            self.reply(200, {"configured": gemini or bool(os.environ.get("OPENAI_API_KEY")), "provider": "gemini" if gemini else ("openai" if os.environ.get("OPENAI_API_KEY") else None), "model": GEMINI_MODEL if gemini else MODEL})
             return
         super().do_GET()
 
