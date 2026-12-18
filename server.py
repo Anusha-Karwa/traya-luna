@@ -7,6 +7,7 @@ import json
 import os
 import time
 import urllib.request
+from urllib.parse import parse_qs, urlparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -76,6 +77,20 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(500, {"error": str(exc)})
 
     def do_GET(self):
+        if self.path.startswith("/api/sheets/export"):
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                sheet_id = query.get("spreadsheetId", [""])[0]
+                if not sheet_id or not all(c.isalnum() or c in "-_" for c in sheet_id):
+                    self.reply(400, {"error": "Invalid spreadsheet ID"})
+                    return
+                url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=xlsx"
+                with urllib.request.urlopen(url, timeout=60) as response:
+                    data = response.read()
+                self.binary_reply(200, data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            except Exception as exc:
+                self.reply(502, {"error": f"Could not read public Google Sheet: {exc}"})
+            return
         if self.path == "/api/status":
             gemini = bool(os.environ.get("GEMINI_API_KEY"))
             self.reply(200, {"configured": gemini or bool(os.environ.get("OPENAI_API_KEY")), "provider": "gemini" if gemini else ("openai" if os.environ.get("OPENAI_API_KEY") else None), "model": GEMINI_MODEL if gemini else MODEL})
@@ -90,9 +105,15 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def binary_reply(self, status, data, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     print(f"Dashboard: http://127.0.0.1:{port}/")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
-
