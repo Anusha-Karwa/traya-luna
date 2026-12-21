@@ -41,3 +41,10 @@ Marathi calls are out of scope, so the Marathi excerpt is left out of the Hindi 
 Asking GPT three times and keeping the majority adds about 0.03 (S-v3.5: English 0.84, Hindi 0.87).
 
 `GOLD=gold_en` picks the English hand labels. `USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.
+
+## Candidate: S-15 (built only from 15 store calls, not live)
+
+`S-15-candidate.txt` was written only from 15 consultations whose segmentation runs agreed most (10 used for its
+rules and examples, 5 kept back for testing). On hand-labelled stretches of the 5 held-back calls (2,259 words,
+5 runs each) it scored customer F1 0.82-0.83 (precision 80%, recall 86%), against 0.87 (precision 89%, recall 86%)
+for the live S-v3.5 on the same stretches, so S-v3.5 stays live.
