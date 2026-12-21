@@ -521,7 +521,7 @@ function allCalls(){const list=IDX.map(x=>({...x}));if(S.audit&&S.id&&RB){const 
   return list.filter(c=>c.out&&Object.keys(c.out).length).map(c=>{const res=Object.entries(c.out).map(([id,outcome])=>({id,outcome}));return{...c,res,sc:scoreOf(res,rkOf(c.seg))}}).sort((a,b)=>b.updated-a.updated)}
 const loadingCard=t=>`<div class="card"><p class="prog pulse">${esc(t)}</p></div>`;
 function stepper(s){const i=STAGES.indexOf(s);return `<span class="step" aria-hidden="true">${STAGES.map((x,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</span> <span class="note">${esc(s||'')}</span>`}
-function renderPipeline(){const el=$('#pipeOut');if(!el)return;
+function renderPipeline(){renderFlow();const el=$('#pipeOut');if(!el)return;
   if(LOADING){el.innerHTML=loadingCard('Loading saved calls…');return}
   const all=[...IDX].sort((a,b)=>(b.created||b.updated)-(a.created||a.updated));const cnt=s=>all.filter(c=>c.stage===s).length;
   const folders=[...new Set(all.map(c=>c.folder||''))].filter(Boolean).sort();if(PFOLD&&!folders.includes(PFOLD))PFOLD='';

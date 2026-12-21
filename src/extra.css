@@ -59,3 +59,10 @@ select.spk{width:auto;padding:2px 6px;font-size:12px;min-height:0;border-radius:
 select.spk-C{background:#e8f0fe}select.spk-K{background:#e8f6ee}select.spk-S{background:#fff4e0}select.spk-O{background:#f3e8fd}select.spk-U{background:#fdecec}
 .spk-split{font-weight:600;color:var(--accent)}
 .spk-turn{display:inline}.spk-turn select.spk{margin:2px 2px 2px 0;vertical-align:baseline}
+/* guided segmentation flow */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.flowstep{border:1px solid var(--line,#e3e6e8);border-radius:10px;padding:12px}.flowstep.done{border-color:var(--accent)}
+.flowhead{display:flex;gap:8px;align-items:center}.flownum{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:var(--gs,#eef1f2)}
+.flowstep.done .flownum{background:var(--accent);color:#fff}.flowstep .note{margin:6px 0 8px}
+.spknav{gap:8px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line,#e3e6e8)}.spknav select{width:auto;max-width:280px;padding:4px 8px}
+:root{--accent:var(--g)}

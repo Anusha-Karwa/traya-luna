@@ -49,6 +49,9 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
   every turn starts inside each line and who spoke it: Coach, Customer, Other staff, Other person or Unclear. The audit
   then reads one turn per line (`[~01:35] Customer: mahine se ho raha hai`). Untick the box to use the old behaviour
   (the audit infers speakers itself, rule G5).
+- **Step by step:** the Upload page has a four-step card: 1 upload transcripts, 2 **Segment** every uploaded call,
+  3 **Review one by one** (Previous / Next, a list to jump to any call, **Mark reviewed and go to the next**), 4 **Fill
+  the rubric** for the reviewed calls (or all segmented ones). The audit uses the reviewed labels.
 - **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
   split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
   panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).

@@ -27,8 +27,9 @@
           <div class="row" style="justify-content:center"><button class="btn" id="upBtn" type="button">Choose files</button><button class="btn ghost" id="dirBtn" type="button">Choose a folder</button></div><p class="note" id="upInfo" aria-live="polite"></p></div>
         <div class="row" style="margin-top:14px"><button class="btn ghost" id="batch" type="button" disabled>Fill the rubric for all uploaded</button><label class="note" style="display:flex;gap:6px;align-items:center" title="Each audit is sent as two requests that run side by side: about half the waiting time, a little more of your OpenRouter usage"><input type="checkbox" class="splitT" style="width:16px;height:16px;min-height:0;padding:0"> Split each audit in two (faster)</label><label class="note" style="display:flex;gap:6px;align-items:center" title="Before each audit, one extra GPT request labels every line as Coach, Customer, Other staff, Other person or Unclear (app/speaker_prompt.txt). The audit then reads the labelled transcript."><input type="checkbox" class="spkT" style="width:16px;height:16px;min-height:0;padding:0"> Segment coach / customer first</label><label class="note" style="display:flex;gap:6px;align-items:center">Run <select id="conc" style="width:auto;padding:4px 8px"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select> calls at a time</label><button class="btn ghost" id="batchStop" type="button" hidden>Stop</button><span class="prog" id="batchProg" aria-live="polite"></span></div><p class="prog" id="spkProg" aria-live="polite"></p><p class="note" id="spkInfo" aria-live="polite"></p>
       </div>
+      <div id="flowOut"></div><div id="spkOut"></div>
       <div class="card" style="margin-top:14px;border-left:4px solid var(--accent)"><div class="cardh"><h3>Manual audit sheet</h3></div><div class="row"><button class="btn" id="bulkBtn" type="button">Upload sheet</button><span class="prog" id="bulkInfo" aria-live="polite"></span></div><div id="bulkOut"></div></div>
-      <div id="pipeOut"></div><div id="spkOut"></div>
+      <div id="pipeOut"></div>
     </section>
 
     <section class="view" id="v-manual">

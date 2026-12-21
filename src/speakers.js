@@ -75,11 +75,31 @@ async function spkEnsure(st,prog,ctl){if(!SPK_ON||spkValid(st))return'';
 /* words per speaker and number of turns, for the call list and the panel */
 function spkSum(st){if(!spkValid(st))return null;const L=tLines(st.transcript),T=spkTurns(st.spk),w={},n={};let all=0;
   L.forEach((x,k)=>{let prev=k?T[k-1]?.at(-1)?.code:null;for(const pc of spkPieces(x.text,T[k])){const c=pc.text.split(/\s+/).length;w[pc.code]=(w[pc.code]||0)+c;all+=c;if(pc.code!==prev)n[pc.code]=(n[pc.code]||0)+1;prev=pc.code}});
-  return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver}}
+  return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver,reviewed:st.spk.reviewed||0}}
 const spkSumTxt=s=>s&&s.w?SPK_CODES.filter(c=>s.w[c]).map(c=>`${SPK[c]} ${Math.round(s.w[c]/s.all*100)}%`).join(' · ')+' of words'+(s.n.K?` · ${s.n.K} customer turns`:' · no customer turns')+(s.edited?` · ${s.edited} corrected`:''):'';
 
+/* ---------- the guided flow: 1 upload, 2 segment, 3 review one by one, 4 fill the rubric ---------- */
+let SPK_LIST=[];/* the calls being reviewed, in upload order */
+const flowCalls=()=>IDX.filter(c=>!c.trimmed&&(c.lines||0)>0).sort((a,b)=>(a.created||0)-(b.created||0));
+function renderFlow(){const el=$('#flowOut');if(!el)return;if(LOADING){el.innerHTML='';return}
+  const all=flowCalls(),seg=all.filter(c=>c.spk),rev=seg.filter(c=>c.spk.reviewed),todo=all.filter(c=>!c.spk&&!SPK_BUSY[c.key]),busy=all.filter(c=>SPK_BUSY[c.key]).length;
+  const fillRev=rev.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),fillSeg=seg.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),filled=all.filter(c=>c.stage!=='Uploaded').length;
+  const step=(n,title,status,done,body)=>`<div class="flowstep${done?' done':''}"><div class="flowhead"><span class="flownum">${done?'✓':n}</span><b>${title}</b></div><p class="note">${status}</p>${body}</div>`;
+  el.innerHTML=`<div class="card" style="margin-top:14px"><div class="cardh"><h2>Coach / customer segmentation, step by step</h2><p class="note">Upload, segment every call, check each one, then fill the rubric with the checked labels.</p></div><div class="flow">
+    ${step(1,'Upload transcripts',all.length?`${all.length} call${all.length>1?'s':''} uploaded`:'No calls yet',all.length>0,`<button class="btn sm ghost" data-flowup="1" type="button">Add transcripts</button>`)}
+    ${step(2,'Segment speakers',busy?`Segmenting ${busy} call${busy>1?'s':''}…`:`${seg.length} of ${all.length} segmented`,all.length&&seg.length===all.length,`<button class="btn sm" id="flowSeg" type="button" ${todo.length&&!busy?'':'disabled'}>Segment ${todo.length?`the ${todo.length} remaining`:'all'}</button>`)}
+    ${step(3,'Review speakers',`${rev.length} of ${seg.length} reviewed`,seg.length&&rev.length===seg.length,`<button class="btn sm" id="flowRev" type="button" ${seg.length?'':'disabled'}>Review one by one</button>`)}
+    ${step(4,'Fill the rubric',`${filled} of ${all.length} filled`,all.length&&filled===all.length,`<button class="btn sm" id="flowFill" type="button" ${fillRev.length?'':'disabled'}>Fill for the ${fillRev.length} reviewed</button>${fillSeg.length>fillRev.length?`<button class="linkb" id="flowFillAll" type="button" style="margin-left:8px">or all ${fillSeg.length} segmented</button>`:''}`)}
+  </div></div>`}
+async function spkReview(key){SPK_LIST=flowCalls().filter(c=>c.spk).map(c=>c.key);
+  SPK_KEY=key||SPK_LIST.find(k=>!IDX.find(c=>c.key===k)?.spk?.reviewed)||SPK_LIST[0]||'';SPK_FILT='all';await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
+async function spkMarkReviewed(){const st=await spkCall();if(!st||!spkValid(st))return;st.spk.reviewed=Date.now();await saveCall(st);if(S.id===st.id)S.spk=st.spk;
+  const i=SPK_LIST.indexOf(st.id),next=SPK_LIST.slice(i+1).concat(SPK_LIST.slice(0,i)).find(k=>!IDX.find(c=>c.key===k)?.spk?.reviewed);
+  if(next){SPK_KEY=next;await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
+  else{await renderSpeakers();renderFlow();$('#flowOut')?.scrollIntoView({behavior:'smooth',block:'start'})}}
+
 /* ---------- the Speakers panel ---------- */
-async function spkOpen(key){SPK_KEY=key;SPK_FILT='all';await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
+async function spkOpen(key){await spkReview(key)}
 async function spkCall(){if(!SPK_KEY)return null;if(S.id===SPK_KEY)return S;return await loadCallState(SPK_KEY)}
 async function spkRun(keys){keys=keys.filter(k=>!SPK_BUSY[k]);if(!keys.length)return;const pr=$('#spkProg');let done=0,failed=0;
   for(const k of keys)SPK_BUSY[k]='Waiting';renderPipeline();
@@ -96,7 +116,13 @@ function spkDownload(st){const blob=new Blob([spkTranscript({...st,transcript:st
 async function renderSpeakers(){const el=$('#spkOut');if(!el)return;if(!SPK_KEY){el.innerHTML='';return}const st=await spkCall();
   if(!st){el.innerHTML='';SPK_KEY='';return}
   const id=st.vars?.CALL_ID||st.id,busy=SPK_BUSY[st.id],ok=spkValid(st),L=ok?tLines(st.transcript):[],p=st.spk,sum=spkSum(st);
-  const head=`<div class="cardh"><h2>Speakers · ${esc(id)}</h2><div class="row"><button class="btn sm" data-spkrun="${esc(st.id)}" ${busy?'disabled':''}>${ok?'Segment again':'Segment coach / customer'}</button>${ok?`<button class="btn sm ghost" data-spkdl="${esc(st.id)}">Download labelled transcript</button>`:''}<button class="btn sm ghost" data-spkclose="1">Close</button></div>
+  const pos=SPK_LIST.indexOf(st.id),nRev=SPK_LIST.filter(k=>IDX.find(c=>c.key===k)?.spk?.reviewed).length;
+  const nav=pos<0?'':`<div class="row spknav"><button class="btn sm ghost" data-spknav="-1" type="button" ${pos>0?'':'disabled'}>‹ Previous</button>
+    <select id="spkJump" aria-label="Go to a call">${SPK_LIST.map((k,j)=>{const c=IDX.find(x=>x.key===k);return `<option value="${esc(k)}" ${k===st.id?'selected':''}>${j+1}. ${esc(c?.id||k)}${c?.spk?.reviewed?'  ✓ reviewed':''}</option>`}).join('')}</select>
+    <button class="btn sm ghost" data-spknav="1" type="button" ${pos<SPK_LIST.length-1?'':'disabled'}>Next ›</button>
+    <span class="note">Call ${pos+1} of ${SPK_LIST.length} · ${nRev} reviewed</span>
+    ${ok?`<button class="btn sm" data-spkok="1" type="button">${p.reviewed?'Reviewed ✓ · go to the next':'Mark reviewed and go to the next'}</button>`:''}</div>`;
+  const head=`${nav}<div class="cardh"><h2>Speakers · ${esc(id)}${ok&&p.reviewed?' <span class="note ok">✓ reviewed</span>':''}</h2><div class="row"><button class="btn sm" data-spkrun="${esc(st.id)}" ${busy?'disabled':''}>${ok?'Segment again':'Segment coach / customer'}</button>${ok?`<button class="btn sm ghost" data-spkdl="${esc(st.id)}">Download labelled transcript</button>`:''}<button class="btn sm ghost" data-spkclose="1">Close</button></div>
     <p class="note">${busy?esc(typeof busy==='string'?busy:'Segmenting…'):ok?`${esc(spkSumTxt(sum))} · ${esc(p.ver||'')} · ${new Date(p.at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${st.audit?' · change a label, then Re-fill the rubric to use it':''}`:st.spk?'The transcript changed since the speakers were labelled: segment again.':st.spkErr?'Last try failed: '+esc(st.spkErr):'Not segmented yet.'}</p>
     ${ok&&p.notes?.length?`<details class="more"><summary class="note">${p.notes.length} note${p.notes.length>1?'s':''} from GPT</summary><ul class="note">${p.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}</div>`;
   const T=ok?spkTurns(p):[],has=(k,c)=>T[k]?.some(t=>t.code===c);
@@ -115,11 +141,19 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.dataset.spk){spkOpen(b.dataset.spk)}
   else if(b.dataset.spkrun){spkRun([b.dataset.spkrun]).then(renderSpeakers);renderSpeakers()}
   else if(b.dataset.spkdl){const st=await spkCall();if(st)spkDownload(st)}
-  else if(b.dataset.spkclose){SPK_KEY='';renderSpeakers()}
+  else if(b.dataset.spkclose){SPK_KEY='';SPK_LIST=[];renderSpeakers()}
+  else if(b.dataset.spknav){const i=SPK_LIST.indexOf(SPK_KEY)+(+b.dataset.spknav);if(SPK_LIST[i]){SPK_KEY=SPK_LIST[i];SPK_FILT='all';await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}}
+  else if(b.dataset.spkok){spkMarkReviewed()}
+  else if(b.dataset.flowup){$('#tFile').click()}
+  else if(b.id==='flowSeg'){const keys=flowCalls().filter(c=>!c.spk&&!SPK_BUSY[c.key]).map(c=>c.key);if(keys.length)spkRun(keys).then(()=>{renderFlow();spkReview()})}
+  else if(b.id==='flowRev'){spkReview()}
+  else if(b.id==='flowFill'){runBatch(flowCalls().filter(c=>c.spk?.reviewed&&c.stage==='Uploaded').map(c=>c.key))}
+  else if(b.id==='flowFillAll'){runBatch(flowCalls().filter(c=>c.spk&&c.stage==='Uploaded').map(c=>c.key))}
   else if(b.dataset.spkf){SPK_FILT=b.dataset.spkf;renderSpeakers()}
   else if(b.id==='spkSel'){spkRun([...SEL].filter(k=>IDX.some(c=>c.key===k)))}
   else if(b.id==='spkReset'){SPK_PROMPT=SPK_PROMPT_DEFAULT;try{localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}renderSpeakers()}});
-document.addEventListener('change',e=>{const s=e.target.closest('[data-spkline]');if(s)spkSet(+s.dataset.spkline,+s.dataset.spkturn||0,s.value);
+document.addEventListener('change',async e=>{if(e.target.id==='spkJump'){SPK_KEY=e.target.value;SPK_FILT='all';await renderSpeakers();return}
+  const s=e.target.closest('[data-spkline]');if(s)spkSet(+s.dataset.spkline,+s.dataset.spkturn||0,s.value);
   if(e.target.id==='spkRuns'){SPK_RUNS=+e.target.value===3?3:1;try{localStorage.setItem('aqa-spk-runs',String(SPK_RUNS))}catch(_){}}
   if(e.target.classList?.contains('spkT')){SPK_ON=e.target.checked;for(const x of document.querySelectorAll('.spkT'))x.checked=SPK_ON;try{localStorage.setItem('aqa-spk',SPK_ON?'1':'0')}catch(_){}}});
 document.addEventListener('input',e=>{if(e.target.id==='spkTa'){SPK_PROMPT=e.target.value;try{SPK_PROMPT!==SPK_PROMPT_DEFAULT?localStorage.setItem('aqa-spk-prompt-'+spkBase(),SPK_PROMPT):localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}const r=$('#spkReset');if(r)r.disabled=SPK_PROMPT===SPK_PROMPT_DEFAULT}});
