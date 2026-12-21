@@ -50,8 +50,12 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
   then reads one turn per line (`[~01:35] Customer: mahine se ho raha hai`). Untick the box to use the old behaviour
   (the audit infers speakers itself, rule G5).
 - **Step by step:** the Upload page has a four-step card: 1 upload transcripts, 2 **Segment** every uploaded call,
-  3 **Review one by one** (Previous / Next, a list to jump to any call, **Mark reviewed and go to the next**), 4 **Fill
-  the rubric** for the reviewed calls (or all segmented ones). The audit uses the reviewed labels.
+  3 **Self-check**, 4 **Fill the rubric** for all segmented calls (or only the reviewed ones).
+- **Self-check, no listening needed:** each call is segmented 3 times and the majority kept. On 5,900 hand-labelled
+  words, words all 3 runs agreed on were wrong 1.2% of the time and disputed words 29%, so agreement rates each call:
+  the card shows agreement, an estimated accuracy, and the calls below 95% agreement. **Look at flagged lines** opens
+  those calls filtered to the disputed lines; **review every call** (Previous / Next, jump list, **Mark reviewed**) is
+  optional. A second GPT look at disputed lines was tested and made results worse, so it is not used.
 - **Is it accurate?** Under the four steps, **Segmentation accuracy** compares GPT's labels with your reviewed labels,
   word by word, per prompt version (words right, customer F1 / precision / recall, turns corrected). On the Manual
   comparison page, **With vs without segmentation** fills the rubric a second time without the speaker labels for every
