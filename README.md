@@ -36,6 +36,15 @@ On Windows PowerShell, run `$env:OPENROUTER_API_KEY="your_key"` and then `python
 - Calls, rules and reports are saved as JSON files in `data/` (set `TRAYA_DATA_DIR` to move it). `data/` is gitignored because it holds customer data.
 - The Google Sheets features (the Auto QA audits sheet, reading a sheet live, the combined Google Sheet) are hidden. Upload the manual audit as `.xlsx` and use **Download Excel** instead.
 
+## Coach / customer segmentation (speaker pass)
+
+Store recordings come from one microphone, so most transcripts have no speaker labels, or unreliable ones ("Speaker 0 / Speaker 1").
+
+- **Before:** the audit request itself worked out who was speaking. The audit prompt's rule G5 says "Speaker labels are often missing or wrong. Decide who spoke from content; tag doubtful cases Transcript risk", and the transcript loader adds a "[No coach / customer labels…]" note when the file has none. This happened inside the same GPT request that fills the 99 checks, so nobody could see or correct the split.
+- **Now (optional, on by default):** with **Segment coach / customer first** ticked (upload page and audit setup), every audit starts with one extra GPT request using `app/speaker_prompt.txt` (S-v2). It labels every line as Coach, Customer, Other staff, Other person or Unclear, with a confidence and any lines that hold two speakers. The audit then reads the labelled transcript (`[00:09] Customer: …`) instead of guessing. Untick the box to go back to the old behaviour.
+- **Check and correct:** **Segment speakers for selected** runs only the speaker pass, so the split can be checked before filling. The **Speakers** button on a call opens every line with its label: filter by Unclear, Low confidence or Two speakers, change any label (marked "(QA)" in what the audit reads), download the labelled transcript, or edit the speaker prompt (kept in the browser; **Reset** goes back to the file).
+- The labels are saved on the call and reused by every re-fill. If the transcript changes, they are dropped and made again. If the speaker pass fails, the audit still runs on the unlabelled transcript and says so in the transcript issues.
+
 ## The framework comes from a Google Sheet
 
 The framework is read from Traya's Google Sheet, so a change made in the sheet is used by the next audit without touching the code.
@@ -56,10 +65,12 @@ The **scoring guide** for the model (how strict to be, NA first, when Critical i
 |---|---|
 | `app/index.html` | The page that is published (built from `src/`) |
 | `app/prompt.txt` | The audit prompt, P-v5 (built by `build/build_prompt.py`) |
+| `app/speaker_prompt.txt` | The speaker prompt, S-v2: the rules for who is Coach, Customer, Other staff, Other person or Unclear |
 | `app/rubric.json` | The framework rows, CRM fields, rulings, edge cases and the two BAU forms with each line's linked checks (built by `build/build_prompt.py`) |
 | `src/head.html` | Page head and base styles |
 | `src/extra.css` | Additional styles |
 | `src/body.html` | Page layout |
+| `src/speakers.js` | The speaker pass: segmentation before the audit and the Speakers panel |
 | `src/app.js` | The application: pipeline, audit, scoring, comparison and loop, reports, Auto QA sheet rows, Auto vs manual sheet |
 | `src/transcript-loader.js` | Reads transcript files (LeadVision JSON, subtitles, CSV, Word), detects the language, marks long silences |
 | `src/assemble.py` | Builds `app/index.html` from `src/` |

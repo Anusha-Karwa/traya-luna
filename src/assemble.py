@@ -25,7 +25,7 @@ head = (head.replace("Inter,system-ui,sans-serif", "Inter,'Noto Sans Devanagari'
 assert head.count('</style>') == 1
 head = head.replace('</style>', (SRC / 'extra.css').read_text() + '</style>')
 
-js = (SRC / 'app.js').read_text().replace('/*TLOAD*/', (SRC / 'transcript-loader.js').read_text())
+js = (SRC / 'app.js').read_text().replace('/*TLOAD*/', (SRC / 'transcript-loader.js').read_text()).replace('/*SPEAKERS*/', (SRC / 'speakers.js').read_text())
 html = head + '\n' + (SRC / 'body.html').read_text() + '\n<script>\n' + js + '\n</script>\n</body></html>\n'
 (ROOT / 'app' / 'index.html').write_text(html)
 print('wrote app/index.html,', len(html), 'characters')
