@@ -97,7 +97,7 @@ function renderFlow(){const el=$('#flowOut');if(!el)return;if(LOADING){el.innerH
     ${step(2,'Segment speakers',busy?`Segmenting ${busy} call${busy>1?'s':''}…`:`${seg.length} of ${all.length} segmented`,all.length&&seg.length===all.length,`<button class="btn sm" id="flowSeg" type="button" ${todo.length&&!busy?'':'disabled'}>Segment ${todo.length?`the ${todo.length} remaining`:'all'}</button>`)}
     ${step(3,'Self-check',selfTxt,seg.length>0&&!busy,`<button class="btn sm ghost" id="flowFlag" type="button" ${flagged.length?'':'disabled'}>Look at flagged lines${flagged.length?` (${flagged.length} call${flagged.length>1?'s':''})`:''}</button><button class="linkb" id="flowRev" type="button" style="margin-left:8px" ${seg.length?'':'disabled'}>or review every call</button>`)}
     ${step(4,'Fill the rubric',`${filled} of ${all.length} filled`,all.length&&filled===all.length,`<button class="btn sm" id="flowFillAll" type="button" ${fillSeg.length?'':'disabled'}>Fill for all ${fillSeg.length} segmented</button>${fillRev.length&&fillRev.length<fillSeg.length?`<button class="linkb" id="flowFill" type="button" style="margin-left:8px">or only the ${fillRev.length} reviewed</button>`:''}`)}
-  </div>${spkAccHtml(rev)}</div>`}
+  </div>${spkAccHtml(rev)}<div class="row" style="margin-top:12px"><button class="btn sm ghost" id="spkListBtn" type="button" ${seg.length?'':'disabled'}>Segmentation list: lines and low-confidence lines per call</button><button class="btn sm ghost" id="spkListCsv" type="button" ${seg.length?'':'disabled'}>Download it as CSV</button></div><div id="spkList">${SPK_LIST_HTML}</div></div>`}
 const f1of=(tp,fp,fn)=>{const P=tp+fp?tp/(tp+fp):null,R=tp+fn?tp/(tp+fn):null;return{P,R,F:P!=null&&R!=null&&P+R?2*P*R/(P+R):null}};
 const pct=v=>v==null?'–':Math.round(v*100)+'%';
 function spkAccHtml(rev){rev=rev.filter(c=>c.spk?.acc?.n);if(!rev.length)return'<p class="note" style="margin-top:12px"><b>Segmentation accuracy</b> appears here once calls are reviewed: it compares GPT\'s labels with your reviewed ones.</p>';
@@ -112,6 +112,26 @@ async function spkMarkReviewed(){const st=await spkCall();if(!st||!spkValid(st))
   const i=SPK_LIST.indexOf(st.id),next=SPK_LIST.slice(i+1).concat(SPK_LIST.slice(0,i)).find(k=>!IDX.find(c=>c.key===k)?.spk?.reviewed);
   if(next){SPK_KEY=next;await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
   else{await renderSpeakers();renderFlow();$('#flowOut')?.scrollIntoView({behavior:'smooth',block:'start'})}}
+
+/* ---------- segmentation list: for every segmented call, its lines and how many are low confidence ---------- */
+async function spkListRows(){const out=[];for(const c of flowCalls().filter(c=>c.spk)){const st=await loadCallState(c.key);if(!st||!spkValid(st))continue;
+    const L=tLines(st.transcript),T=spkTurns(st.spk),cf=st.spk.conf||[],has=(k,x)=>T[k]?.some(t=>t.code===x),sum=spkSum(st);
+    const low=L.filter((x,k)=>cf[k]==='L').length,ag=st.spk.agree;
+    out.push({call:st.vars?.CALL_ID||st.id,file:st.file||'',lines:L.length,low,lowPct:L.length?low/L.length*100:0,cust:L.filter((x,k)=>has(k,'K')).length,other:L.filter((x,k)=>has(k,'S')||has(k,'O')).length,unclear:L.filter((x,k)=>has(k,'?')).length,
+      agree:ag?.n?ag.same/ag.n*100:null,custWords:sum.all?(sum.w.K||0)/sum.all*100:0,ver:st.spk.ver||''})}
+  return out.sort((a,b)=>b.lowPct-a.lowPct)}
+let SPK_LIST_HTML='';
+const r1=v=>v==null?'':Math.round(v*10)/10;
+async function spkListShow(){let el=$('#spkList');if(!el)return;el.innerHTML='<p class="prog pulse">Reading the segmented calls…</p>';const R=await spkListRows();el=$('#spkList');if(!R.length){SPK_LIST_HTML='';if(el)el.innerHTML='';return}
+  const T=R.reduce((o,r)=>({lines:o.lines+r.lines,low:o.low+r.low,cust:o.cust+r.cust,other:o.other+r.other,unclear:o.unclear+r.unclear}),{lines:0,low:0,cust:0,other:0,unclear:0});
+  SPK_LIST_HTML=`<p class="note" style="margin-top:10px">${R.length} segmented calls, most low-confidence first. Low confidence = the lines under the "Runs disagreed / low confidence" filter: the 3 runs disagreed somewhere in the line, or GPT marked it low confidence. Overall ${T.low} of ${T.lines} lines (${r1(T.low/T.lines*100)}%).</p>
+  <div class="scroll" style="max-height:520px"><table class="stack"><thead><tr><th class="num">#</th><th>Call</th><th class="num">Lines</th><th class="num">Low-confidence lines</th><th class="num">% low confidence</th><th class="num">Runs agreed (% of words)</th><th class="num">Lines with the customer</th><th class="num">Lines with another voice</th><th class="num">Lines with unclear</th><th class="num">Customer % of words</th></tr></thead>
+  <tbody>${R.map((r,i)=>`<tr><td class="num note">${i+1}</td><td><b>${esc(r.call)}</b><div class="note">${esc(r.ver)}</div></td><td class="num">${r.lines}</td><td class="num">${r.low}</td><td class="num"><b class="${r.lowPct>=30?'bad':''}">${r1(r.lowPct)}%</b></td><td class="num">${r.agree==null?'–':r1(r.agree)+'%'}</td><td class="num">${r.cust}</td><td class="num">${r.other}</td><td class="num">${r.unclear}</td><td class="num">${r1(r.custWords)}%</td></tr>`).join('')}
+  <tr><td></td><td><b>All ${R.length} calls</b></td><td class="num"><b>${T.lines}</b></td><td class="num"><b>${T.low}</b></td><td class="num"><b>${r1(T.low/T.lines*100)}%</b></td><td></td><td class="num">${T.cust}</td><td class="num">${T.other}</td><td class="num">${T.unclear}</td><td></td></tr></tbody></table></div>`;if(el)el.innerHTML=SPK_LIST_HTML}
+async function spkListCsv(){const R=await spkListRows();if(!R.length)return;const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const csv=[['Call','File','Lines','Low-confidence lines','% low confidence','Runs agreed (% of words)','Lines with the customer','Lines with another voice','Lines with unclear','Customer % of words','Prompt'].map(q).join(','),
+    ...R.map(r=>[r.call,r.file,r.lines,r.low,r1(r.lowPct),r1(r.agree),r.cust,r.other,r.unclear,r1(r.custWords),r.ver].map(q).join(','))].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='segmentation list.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 
 /* ---------- does segmentation make the audit agree more with the manual auditor? ---------- */
 let AB_BUSY=false,AB_STOP=false;
@@ -194,6 +214,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.dataset.flowup){$('#tFile').click()}
   else if(b.id==='flowSeg'){const keys=flowCalls().filter(c=>!c.spk&&!SPK_BUSY[c.key]).map(c=>c.key);if(keys.length)spkRun(keys).then(()=>{renderFlow();spkReview()})}
   else if(b.id==='flowRev'){spkReview()}
+  else if(b.id==='spkListBtn'){spkListShow()}
+  else if(b.id==='spkListCsv'){spkListCsv()}
   else if(b.id==='flowFlag'){const f=flowCalls().filter(c=>c.spk?.agree?.n&&c.spk.agree.same/c.spk.agree.n<0.95).sort((a,b)=>a.spk.agree.same/a.spk.agree.n-b.spk.agree.same/b.spk.agree.n);if(f.length){await spkReview(f[0].key);SPK_FILT='low';await renderSpeakers()}}
   else if(b.id==='flowFill'){runBatch(flowCalls().filter(c=>c.spk?.reviewed&&c.stage==='Uploaded').map(c=>c.key))}
   else if(b.id==='flowFillAll'){runBatch(flowCalls().filter(c=>c.spk&&c.stage==='Uploaded').map(c=>c.key))}
