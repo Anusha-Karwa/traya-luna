@@ -45,16 +45,16 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
 - **Loading:** "agent" (or numbered clusters such as "agent 1 / agent 2") is treated as no label, not as Coach.
   Stretches longer than 35 words are sliced into ~35-word lines with estimated times (`[~12:34]`).
 - **Speaker pass (on by default):** with **Segment coach / customer first** ticked, the call is sent to GPT in parts of
-  40 lines (with the 8 lines before each part as context), using `app/speaker_prompt.txt` (S-v3.4). GPT marks where
+  40 lines (with the 8 lines before each part as context), using `app/speaker_prompt.txt` (S-v3.5). GPT marks where
   every turn starts inside each line and who spoke it: Coach, Customer, Other staff, Other person or Unclear. The audit
   then reads one turn per line (`[~01:35] Customer: mahine se ho raha hai`). Untick the box to use the old behaviour
   (the audit infers speakers itself, rule G5).
 - **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
   split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
   panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).
-- **Tested:** S-v3.4 finds the customer's words with F1 0.86 on 3,340 hand-labelled words from six mostly Hindi /
-  Marathi calls, and 0.78 on 2,573 words from five English calls (first prompt S-v2: 0.77; labelling everything Coach: 0).
-  Every example in the prompt is a real line from the calls, names masked. See `tools/speaker-eval/`.
+- **Tested:** S-v3.5 finds the customer's words with F1 0.82 on 2,573 hand-labelled words from five English calls and
+  0.83 on five Hindi / Hindi-English excerpts (first prompt S-v2: 0.76; labelling everything Coach: 0). Marathi calls are
+  out of scope. Every example in the prompt is a real line from the calls, names masked. See `tools/speaker-eval/`.
 - Labels are saved on the call and reused by every re-fill; a changed transcript drops them. If segmentation fails, the
   audit runs on the unlabelled transcript and says so in its transcript issues.
 
@@ -78,7 +78,7 @@ The **scoring guide** for the model (how strict to be, NA first, when Critical i
 |---|---|
 | `app/index.html` | The page that is published (built from `src/`) |
 | `app/prompt.txt` | The audit prompt, P-v5 (built by `build/build_prompt.py`) |
-| `app/speaker_prompt.txt` | The speaker prompt, S-v3.4: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
+| `app/speaker_prompt.txt` | The speaker prompt, S-v3.5: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
 | `app/rubric.json` | The framework rows, CRM fields, rulings, edge cases and the two BAU forms with each line's linked checks (built by `build/build_prompt.py`) |
 | `src/head.html` | Page head and base styles |
 | `src/extra.css` | Additional styles |

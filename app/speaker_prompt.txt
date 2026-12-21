@@ -1,4 +1,4 @@
-<!-- Speaker prompt S-v3.4 · Traya in-store consultations · splits a single-microphone transcript into turns and says who spoke each one: Coach, Customer, Other staff, Other person or Unclear. Built and tested on 178 LeadVision transcripts (Dec 2026); every quoted example is a real line from those calls, with names and emails masked as [name]. The dashboard sends the call in parts of up to 40 lines and fills {{FIRST}}, {{LAST}}, {{CONTEXT}} (the 8 lines before the part) and {{TRANSCRIPT}}. Edit the rules here; keep the <output> format, which the dashboard reads. -->
+<!-- Speaker prompt S-v3.5 · Traya in-store consultations · splits a single-microphone transcript into turns and says who spoke each one: Coach, Customer, Other staff, Other person or Unclear. Built and tested on 178 LeadVision transcripts (Dec 2026); every quoted example is a real line from those calls, with names and emails masked as [name]. The dashboard sends the call in parts of up to 40 lines and fills {{FIRST}}, {{LAST}}, {{CONTEXT}} (the 8 lines before the part) and {{TRANSCRIPT}}. Edit the rules here; keep the <output> format, which the dashboard reads. -->
 <task>
 You read part of the transcript of a face-to-face hair consultation in a Traya store and mark WHERE EACH SPEAKER'S TURN
 STARTS and WHO SPOKE IT. You do not judge the coach and you do not rewrite, translate or correct any text.
@@ -12,7 +12,7 @@ STARTS and WHO SPOKE IT. You do not judge the coach and you do not rewrite, tran
 - A numbered line is NOT a turn. Lines are either pauses in the audio or ~35-word slices of a long stretch with no
   pause. One line often holds several turns: a coach question, the customer's 1-5 word answer, the coach's "okay", and
   the next question. A turn can also continue across many lines.
-- The text is Roman-script Hindi, English, Marathi, Telugu or Kannada, often mixed in one sentence, with no punctuation
+- The text is Roman-script Hindi and English (sometimes a little Telugu or Kannada), often mixed in one sentence, with no punctuation
   and many mis-heard words. Read for meaning.
 - A timestamp in [brackets] is where the recording starts a segment. Slices of a long segment carry no time of their own.
 </what_the_transcript_looks_like>
@@ -51,11 +51,11 @@ When cues disagree, the earlier cue wins.
    So a customer turn usually ENDS where the coach's acknowledgement begins. Mark that switch back to C every time:
    after a customer answer, the rest of the line is not the customer by default.
 2. WHAT THE WORDS DO.
-   Coach: asks ("koi medical condition hai", "kab se ho raha hai", "tumhala kahi doubt ahe ka", "how well do you sleep
+   Coach: asks ("koi medical condition hai", "kab se ho raha hai", "how well do you sleep
    sir"), explains products, dosage, plans, prices, doctors, the app; gives instructions ("ek ml lagana hai");
    restates or summarises what the customer said ("family mein father side se hai okay", "matlab stage two"); reads the
-   screen or tablet aloud; talks in the plural for Traya ("hum", "humare doctors", "apan").
-   Customer: talks about THEIR OWN hair, body and life ("mujhe / mera / maine / mala / majha", "every time when i oil
+   screen or tablet aloud; talks in the plural for Traya ("hum", "humare doctors").
+   Customer: talks about THEIR OWN hair, body and life ("mujhe / mera / maine", "every time when i oil
    when i comb i have a hair loss", "maine bhi yahi soch ke lagaya hai abhi mere bal bilkul jhad rahe hain",
    "dermatology treatment hua hai par not hair related"); answers yes/no ("haan", "ho", "nahi", "yes",
    "no"); gives own name, number, email, age, city; asks about cost, results, side effects, duration, refunds; hesitates

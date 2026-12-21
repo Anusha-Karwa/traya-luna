@@ -24,15 +24,20 @@ that calls everything Coach, because the coach says about 85% of the words).
 
 Run: `OPENROUTER_API_KEY=... EVAL_DIR=/path/to/eval python3 tools/speaker-eval/evalset.py app/speaker_prompt.txt v3`
 
-## Results (customer F1, mean of several runs, GPT-5.6 Luna, reasoning medium)
+## Results (customer F1, mean of 5 runs, GPT-5.6 Luna, reasoning medium)
 
-| Prompt | Original set: 6 excerpts, 3,340 words, mostly Hindi / Marathi | English set: 5 excerpts, 2,573 words |
+Marathi calls are out of scope, so the Marathi excerpt is left out of the Hindi set.
+
+| Prompt | Hindi set: 5 excerpts, mostly Hindi / Hindi-English | English set: 5 excerpts, 2,573 words |
 | --- | --- | --- |
 | Everything labelled Coach | 0.00 | 0.00 |
-| S-v2 | 0.77 | not run |
-| S-v3.1 (made-up examples) | 0.83 | 0.78 (precision 73%, recall 84%) |
-| S-v3.2 (real examples) | 0.84 | 0.78 (73% / 83%) |
-| S-v3.3 (+ tablet-form rule) | 0.86 | 0.78 (82% / 75%) |
-| **S-v3.4 (live)** | **0.86** | **0.78 (80% / 76%)** |
+| S-v2 | 0.76 | not run |
+| S-v3.1 (made-up examples) | 0.82 | 0.78 (precision 73%, recall 84%) |
+| S-v3.2 (real examples) | 0.81 (3 runs) | 0.78 (73% / 83%) |
+| S-v3.3 (+ tablet-form rule) | 0.87 (3 runs) | 0.78 (82% / 75%) |
+| S-v3.4 | 0.86 | 0.78 (80% / 76%) |
+| **S-v3.5 (live: Marathi removed)** | **0.83** | **0.82 (81% / 82%)** |
+
+Asking GPT three times and keeping the majority adds about 0.03 (S-v3.5: English 0.84, Hindi 0.87).
 
 `GOLD=gold_en` picks the English hand labels. `USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.
