@@ -23,15 +23,16 @@ It runs on your computer: a small Python server (`server.py`) serves the page, s
 
 ## Running it
 
-Start the server from the repository root with your OpenRouter key:
+Start the server from the repository root with an OpenAI key (or an OpenRouter key):
 
 ```bash
-OPENROUTER_API_KEY=your_key python3 server.py
+OPENAI_API_KEY=your_key python3 server.py
 ```
 
-On Windows PowerShell, run `$env:OPENROUTER_API_KEY="your_key"` and then `python server.py`. Open `http://127.0.0.1:8000/`.
+On Windows PowerShell, run `$env:OPENAI_API_KEY="your_key"` and then `python server.py`. Open `http://127.0.0.1:8000/`.
+With an OpenRouter key instead, set `OPENROUTER_API_KEY`. With both set, OpenAI is used unless `LLM_PROVIDER=openrouter`.
 
-- Audits go to `openai/gpt-5.6-luna` with reasoning `medium` (`OPENROUTER_MODEL` and `OPENROUTER_REASONING` change them). The key stays on the server and is never sent to the page.
+- Audits go to `gpt-5.6-luna` with reasoning `medium` (`OPENAI_MODEL` or `OPENROUTER_MODEL`, and `LLM_REASONING`, change them). The key stays on the server and is never sent to the page.
 - `local/claude-shim.js` is loaded in front of `app/index.html` and provides the page's model calls, saving and downloads. (The page was first written as a claude.ai artifact; the shim lets that code run as it is.)
 - Calls, rules and reports are saved as JSON files in `data/` (set `TRAYA_DATA_DIR` to move it). `data/` is gitignored because it holds customer data.
 - The Google Sheets features (the Auto QA audits sheet, reading a sheet live, the combined Google Sheet) are hidden. Upload the manual audit as `.xlsx` and use **Download Excel** instead.

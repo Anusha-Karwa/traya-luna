@@ -1,10 +1,14 @@
-"""Runs the Traya dashboard on your computer, with GPT through OpenRouter.
+"""Runs the Traya dashboard on your computer, with GPT through OpenAI or OpenRouter.
 
-    OPENROUTER_API_KEY=... python3 server.py      then open http://127.0.0.1:8000/
+    OPENAI_API_KEY=... python3 server.py          (OpenAI directly)
+    OPENROUTER_API_KEY=... python3 server.py      (through OpenRouter)
+    then open http://127.0.0.1:8000/
+
+With both keys set, OpenAI is used; set LLM_PROVIDER=openrouter to choose OpenRouter.
 
 The page is app/index.html, the same file published as the claude.ai artifact.
 local/claude-shim.js is loaded in front of it and stands in for the artifact runtime:
-audits go to OPENROUTER_MODEL (default openai/gpt-5.6-luna), and calls, rules and
+audits go to OPENAI_MODEL (default gpt-5.6-luna) or OPENROUTER_MODEL (default openai/gpt-5.6-luna), and calls, rules and
 reports are saved as JSON files in data/ (gitignored: they hold customer data).
 The API key stays on this server and is never sent to the browser.
 """
@@ -25,12 +29,23 @@ ROOT = Path(__file__).resolve().parent
 APP = ROOT / "app"
 SHIM = ROOT / "local" / "claude-shim.js"
 DATA = Path(os.environ.get("TRAYA_DATA_DIR", ROOT / "data"))
-MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-5.6-luna")
-MAX_TOKENS = int(os.environ.get("OPENROUTER_MAX_TOKENS", "40000"))
+def provider():
+    """openai or openrouter, read at each request so a key set after start is picked up on restart only."""
+    choice = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    if choice in ("openai", "openrouter"):
+        return choice
+    return "openai" if os.environ.get("OPENAI_API_KEY") else "openrouter"
+PROVIDER = provider()
+if PROVIDER == "openai":
+    MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.6-luna")
+    API_URL, KEY_VAR, NAME = "https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY", "OpenAI"
+else:
+    MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-5.6-luna")
+    API_URL, KEY_VAR, NAME = "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", "OpenRouter"
+MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", os.environ.get("OPENROUTER_MAX_TOKENS", "40000")))
 # How much the model thinks before answering: none, minimal, low, medium, high or xhigh.
 # Without it the model answers straight away, which is much weaker on a 99-check rubric.
-REASONING = os.environ.get("OPENROUTER_REASONING", "medium").strip().lower()
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+REASONING = os.environ.get("LLM_REASONING", os.environ.get("OPENROUTER_REASONING", "medium")).strip().lower()
 SEGMENT = re.compile(r"^[A-Za-z0-9_.\-]{1,200}$")
 LOCK = threading.Lock()
 
@@ -167,9 +182,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/sample":
             return self.send_error(404)
-        key = os.environ.get("OPENROUTER_API_KEY")
+        key = os.environ.get(KEY_VAR)
         if not key:
-            return self.json(503, {"error": "OPENROUTER_API_KEY is not set: stop the server, set it, and start it again.", "code": "missing_api_key"})
+            return self.json(503, {"error": f"{KEY_VAR} is not set: stop the server, set it, and start it again.", "code": "missing_api_key"})
         try:
             payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             messages = payload["messages"]
@@ -180,15 +195,17 @@ class Handler(SimpleHTTPRequestHandler):
             limit = min(MAX_TOKENS, max(1000, int(payload.get("max_tokens") or MAX_TOKENS)))
         except (TypeError, ValueError):
             limit = MAX_TOKENS
-        request = {"model": MODEL, "messages": messages, "max_tokens": limit, "stream": True}
-        if REASONING and REASONING != "none":
-            request["reasoning"] = {"effort": REASONING, "exclude": True}
-        body = json.dumps(request).encode()
-        req = urllib.request.Request(OPENROUTER_URL, data=body, method="POST", headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "X-Title": "Presale Auto-QA dashboard",
-        })
+        if PROVIDER == "openai":
+            request = {"model": MODEL, "messages": messages, "max_completion_tokens": limit, "stream": True}
+            if REASONING and REASONING != "none":
+                request["reasoning_effort"] = REASONING
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        else:
+            request = {"model": MODEL, "messages": messages, "max_tokens": limit, "stream": True}
+            if REASONING and REASONING != "none":
+                request["reasoning"] = {"effort": REASONING, "exclude": True}
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Presale Auto-QA dashboard"}
+        req = urllib.request.Request(API_URL, data=json.dumps(request).encode(), method="POST", headers=headers)
         try:
             upstream = urllib.request.urlopen(req, timeout=600)
         except urllib.error.HTTPError as exc:
@@ -197,10 +214,10 @@ class Handler(SimpleHTTPRequestHandler):
                 detail = json.loads(detail)["error"]["message"]
             except Exception:
                 pass
-            return self.json(exc.code, {"error": f"OpenRouter: {detail}", "code": "rate_limited" if exc.code == 429 else "model_error"})
+            return self.json(exc.code, {"error": f"{NAME}: {detail}", "code": "rate_limited" if exc.code == 429 else "model_error"})
         except Exception as exc:
-            return self.json(502, {"error": f"Could not reach OpenRouter: {exc}", "code": "network"})
-        # pass OpenRouter's event stream straight through; the shim reads it
+            return self.json(502, {"error": f"Could not reach {NAME}: {exc}", "code": "network"})
+        # pass the event stream straight through (OpenAI and OpenRouter use the same format); the shim reads it
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -271,14 +288,14 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
-    if not os.environ.get("OPENROUTER_API_KEY"):
-        print("Warning: OPENROUTER_API_KEY is not set, so audits will fail.")
+    if not os.environ.get(KEY_VAR):
+        print("Warning: neither OPENAI_API_KEY nor OPENROUTER_API_KEY is set, so audits will fail.")
     added = seed_calibration_rules()
     if added:
         print(f"Added {added} calibration rules from calibration/calibration_rules.json")
     refresh_framework(force=True)
     if FRAMEWORK["source"] == "Google Sheet":
         print(f"Framework: read from the Google Sheet at {FRAMEWORK['at']}")
-    print(f"Model: {MODEL} via OpenRouter · reasoning {REASONING or 'none'} · saving to {DATA}")
+    print(f"Model: {MODEL} via {NAME} · reasoning {REASONING or 'none'} · saving to {DATA}")
     print(f"Dashboard: http://127.0.0.1:{port}/")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

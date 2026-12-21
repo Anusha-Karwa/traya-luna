@@ -3,15 +3,22 @@ import json, re, ssl, sys, time, urllib.request, os
 sys.path.insert(0, os.path.dirname(__file__)); import prep, gold
 CTX = ssl.create_default_context(cafile=os.environ.get('SSL_CERT_FILE') or None)
 KEY = os.environ.get('OPENROUTER_API_KEY', '')
-def call(prompt, effort='medium', model='openai/gpt-5.6-luna'):
-    body = {'model': model, 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 8000}
-    if effort != 'none': body['reasoning'] = {'effort': effort, 'exclude': True}
+OPENAI = os.environ.get('LLM_PROVIDER', 'openai' if os.environ.get('OPENAI_API_KEY') or os.environ.get('USE_OPENAI') else 'openrouter') == 'openai'
+def call(prompt, effort='medium', model=None):
+    if OPENAI:
+        url = 'https://api.openai.com/v1/chat/completions'; key = os.environ.get('OPENAI_API_KEY', 'proxy-injected')
+        body = {'model': model or os.environ.get('OPENAI_MODEL', 'gpt-5.6-luna'), 'messages': [{'role': 'user', 'content': prompt}], 'max_completion_tokens': 8000}
+        if effort != 'none': body['reasoning_effort'] = effort
+    else:
+        url = 'https://openrouter.ai/api/v1/chat/completions'; key = os.environ.get('OPENROUTER_API_KEY', 'proxy-injected')
+        body = {'model': model or 'openai/gpt-5.6-luna', 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 8000}
+        if effort != 'none': body['reasoning'] = {'effort': effort, 'exclude': True}
     for attempt in range(8):
         try:
-            req = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions', data=json.dumps(body).encode(),
-                headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
+            req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
             t0 = time.time(); r = json.load(urllib.request.urlopen(req, timeout=600, context=CTX))
-            u = r.get('usage', {}); open(os.path.join(os.environ.get('EVAL_DIR', os.getcwd()), 'cost.log'), 'a').write(f"{u.get('cost', 0)} {u.get('prompt_tokens', 0)} {u.get('completion_tokens', 0)}\n")
+            u = r.get('usage', {}); open(os.path.join(os.environ.get('EVAL_DIR', os.getcwd()), 'cost.log'), 'a').write(f"{u.get('cost', 0) or 0} {u.get('prompt_tokens', 0)} {u.get('completion_tokens', 0)}\n")
             return r['choices'][0]['message']['content'], time.time() - t0, u
         except Exception as e:
             err = e; time.sleep(40 if getattr(e, 'code', 0) == 402 else 5 * (attempt + 1))
