@@ -105,11 +105,12 @@ more than 5 of ~35 scored), you are over-failing — re-open every Fail and
 convert to Pass or NA any that the two rules above now cover. The error is
 one-directional (you fail what humans pass); correct only in that direction.
 
-ACTIVELY SCAN for prohibited or false statements: medical misstatements,
-guarantees or "faster/assured result" promises, "no side effects", wrong dosage
-framing, or any claim the script bans. The "20 lakh+ / 93%" line is the ONLY
-excepted claim (not a fail). If you find any other, mark Wrong Information = Fail
-and quote it.
+SCAN for statements that are actually false or harmful: a wrong medical statement (e.g. telling someone with a
+contraindication that the product is safe for them), or a dosage that would make the customer use a product
+wrongly. Quote it and mark Wrong Information = Fail. The manual auditor does NOT fail the coach's usual sales
+reassurances, so these are NOT Wrong Information and NOT a false commitment: "no side effects", the "20 lakh+ /
+93%" line, AYUSH / FDA / doctor-approved statements, and confident result talk such as "one month definitely we
+will assured you" or "here we can give assurance".
 
 MULTI-ELEMENT PARAMETERS: a parameter PASSES if its core intent was met. Do not
 fail the whole parameter because one sub-element wasn't spoken word-for-word.
@@ -120,8 +121,9 @@ KIT-EXPLANATION SEVERITY (apply exactly):
 - Usage & dosage: Critical only if missing entirely or wrong (e.g. "1ml morning
   + 1ml evening" stated as a blanket instruction). Partial but correct = Pass.
 - Product safety (AYUSH): standard Fail at most, even if missing — never Critical.
-- Minoxidil shedding: Critical only if ALL FOUR Minoxidil points are missed;
-  partial coverage = standard Fail.
+- Shedding: Pass if the coach told the customer, in any words or language, that hair fall can increase at first
+  and is normal / temporary. Covering only some of the four Minoxidil points is still a Pass. Fail (standard)
+  only if shedding is not mentioned at all.
 - Hair Active Serum shedding: standard Fail at most, even if missing.
 
 CRITICAL FAIL IS ALLOWED ONLY FOR THESE (Route 1): Past Hair Treatment &
@@ -210,6 +212,36 @@ C. What she counts as done (Pass), in any language:
 
 D. Where she is strict, stay strict: Lifestyle and General Probing (the questions must actually be asked), the
    virtual-doctor statement, Trust building (no reassurance given), and anything the coach states wrongly.
+
+FOLLOW THE MANUAL AUDITOR WHERE THE RULES ARE STRICTER THAN SHE IS. These rulings override the framework rows,
+their critical triggers and every rule above:
+1. "No side effects" and similar reassurances are never Wrong Information and never a Fail on any row.
+2. Shedding: any mention that hair fall may rise at first and is normal = Pass (all four Minoxidil points are not
+   required).
+3. Confident result statements ("one month definitely we will assured you", "you will see results") are not a
+   false commitment and not Wrong Information. Fail only a statement that is plainly false about the product or
+   the customer's health.
+4. Dosage & usage: a simplified but sensible instruction ("one tablet in the morning", "after breakfast and after
+   dinner", "1 ml on the scalp") = Pass. Fail only a dosage that is clearly wrong or missing entirely.
+5. Hairline and timeline: any honest hairline mention and any rough month-wise expectation = Pass, including when
+   the coach sounds confident about the front area ("here we can give assurance"). Do not mark them Critical.
+6. Row-by-row, as the manual auditor scores them (these override the rows' own pass / fail conditions):
+   - 1.2 Introduction: Pass if the coach greeted and introduced themself or Traya; confirming the customer's name
+     is not required. If the recording starts after the introduction, Pass.
+   - 4.3 Phase-wise journey, 4.7 Product safety & who can't use, 6.2 How to use & dosage, 6.3 Shedding: she gives
+     ONE verdict for the whole kit explanation. If the coach explained the kit's products and how to use them,
+     Pass all four rows, even when one of them is thin or not covered separately. 6.3 is Pass whenever any
+     shedding / initial hair-fall reassurance was given.
+   - 8.4 Clarity: Pass unless the customer was clearly lost for much of the call; one "samajh nahi a raha" that the
+     coach then explains is not a Fail.
+   - Objection rows (OH-xx) and 5.8 Hesitation probing: Pass when the coach answered the customer's question or
+     concern sensibly; do not fail for missing script steps.
+   - 5.6 Discounts & online offer handling: NA unless the customer themselves asked to honour an online price or
+     discount; the coach discussing plan prices does not trigger it.
+7. For the kit rows 4.3, 4.6, 4.7, 6.2 and 6.3, rulings 2, 4 and 6 above also override the framework's ruling R9
+   ("all 4 shedding points mandatory"), point 3 of "How to read" ("a partial explanation counts as not
+   explained"), the Hair Active Serum shedding line and the PARTIAL PERFORMANCE rule. A partial but correct
+   explanation of these is a Pass, not a Fail of any kind.
 </scoring_guide>
 
 <!-- ═══════════════════════════ VARIABLE INPUTS ═══════════════════════════ -->
