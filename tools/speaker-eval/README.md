@@ -23,3 +23,11 @@ Scores: word accuracy, and precision / recall / F1 for the customer's words (acc
 that calls everything Coach, because the coach says about 85% of the words).
 
 Run: `OPENROUTER_API_KEY=... EVAL_DIR=/path/to/eval python3 tools/speaker-eval/evalset.py app/speaker_prompt.txt v3`
+
+## Candidate prompt S-v3.2 (not live yet)
+
+`S-v3.2-candidate.txt` replaces every made-up example in S-v3.1 with a real line from the English calls (names and
+emails masked as [name]); each quoted phrase was checked against the 178 transcripts. It goes live as
+`app/speaker_prompt.txt` only once it scores at least as well as S-v3.1 on the English test excerpts:
+
+`GOLD=gold_en EVAL_DIR=... python3 tools/speaker-eval/evalset.py tools/speaker-eval/S-v3.2-candidate.txt v3`

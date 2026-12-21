@@ -28,7 +28,7 @@ if __name__ == '__main__':
     effort = sys.argv[3] if len(sys.argv) > 3 else 'medium'; tag = sys.argv[4] if len(sys.argv) > 4 else fmt
     tot = collections.Counter(); res = []
     with cf.ThreadPoolExecutor(int(os.environ.get("PAR","2"))) as ex:
-        for name, c, secs, raw in ex.map(lambda p: one(p, tmpl, fmt, effort), sorted(glob.glob('gold/*.json'))):
+        for name, c, secs, raw in ex.map(lambda p: one(p, tmpl, fmt, effort), sorted(glob.glob(os.environ.get('GOLD', 'gold') + '/*.json'))):
             tot += c; res.append((name, c, secs)); open(f'out/{tag}_{name}.txt', 'w').write(raw)
     def fmtc(c):
         p = c['tk'] / c['pk'] if c['pk'] else 0; r = c['tk'] / c['gk'] if c['gk'] else 0; f = 2 * p * r / (p + r) if p + r else 0

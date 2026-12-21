@@ -27,14 +27,14 @@ function fromJSON(j){
     if(typeof st==='number'&&typeof prevEnd==='number'&&st-prevEnd>=45){out.push(`[${tc(prevEnd)}–${tc(st)}] (no speech transcribed for ${Math.round(st-prevEnd)} s)`);gaps++}
     if(typeof en==='number')prevEnd=en;else if(typeof st==='number')prevEnd=st;
     const sp=voices?'Voice '+(String(pick(o,SP)).match(/\d+/)||['?'])[0]:generic?'':roleName(pick(o,SP));
-    /* a long stretch with no pause (often the whole call) is sliced every ~35 words, times estimated inside it */
+    /* a long stretch with no pause (often the whole call) is sliced every ~35 words; only the first slice carries the recording's time */
     const ws=String(tx).replace(/\s+/g,' ').trim().split(' ');
     if(ws.length>SLICE){const n=Math.ceil(ws.length/SLICE),size=Math.ceil(ws.length/n);sliced++;
-      for(let i=0;i*size<ws.length;i++){const t=i===0?tc(st):typeof st==='number'&&typeof en==='number'&&en>st?'~'+tc(st+(en-st)*i*size/ws.length):'';out.push(line(t,sp,ws.slice(i*size,(i+1)*size).join(' ')))}}
+      for(let i=0;i*size<ws.length;i++)out.push(line(i===0?tc(st):'',sp,ws.slice(i*size,(i+1)*size).join(' ')))}
     else out.push(line(tc(st),sp,tx))}
   META.gaps=gaps;
   const head=[];if(META.source||META.callId)head.push(`[Transcript: ${[META.source,META.callId,META.usecase,META.dur?`${Math.round(META.dur/60)} min audio`:'',META.lang].filter(Boolean).join(' · ')}]`);
-  if(generic)head.push(`[No coach / customer labels in this transcript${voices?' (Voice 1 / Voice 2 are audio clusters, often wrong)':''}: decide who is speaking from the content (G5). Gaps of 45 s or more are marked, e.g. while the tablet test or the scalp scan ran.${sliced?' Long stretches with no pause are split every ~35 words; times marked ~ are estimated.':''}]`);
+  if(generic)head.push(`[No coach / customer labels in this transcript${voices?' (Voice 1 / Voice 2 are audio clusters, often wrong)':''}: decide who is speaking from the content (G5). Gaps of 45 s or more are marked, e.g. while the tablet test or the scalp scan ran.${sliced?' Long stretches with no pause are split every ~35 words; only the first slice of each carries a time, because the recording gives no time inside them.':''}]`);
   return[...head,...out].join('\n')}
 function csvRows(t,d){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'&&t[i+1]==='"'){f+='"';i++}else if(c==='"')q=false;else f+=c}else if(c==='"')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
 function fromCSV(t,d){const rs=csvRows(t,d);if(!rs.length)return'';const h=rs[0].map(x=>x.toLowerCase().trim());const fi=re=>h.findIndex(x=>re.test(x));

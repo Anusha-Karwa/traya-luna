@@ -19,7 +19,7 @@ def lines_of(path):
             chunk = words[i * size:(i + 1) * size]
             if not chunk: continue
             t = st + (en - st) * (i * size) / len(words)
-            out.append({'ts': ('~' if i else '') + tc(t), 'hint': hint, 'text': ' '.join(chunk)})
+            out.append({'ts': tc(t) if i == 0 else '', 'hint': hint, 'text': ' '.join(chunk)})  # only the recording's own times
     return out
 if __name__ == '__main__':
     L = lines_of(sys.argv[1]); a, b = int(sys.argv[2]), int(sys.argv[3])
