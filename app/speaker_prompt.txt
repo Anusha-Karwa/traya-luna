@@ -1,4 +1,4 @@
-<!-- Speaker prompt S-v3.1 · Traya in-store consultations · splits a single-microphone transcript into turns and says who spoke each one: Coach, Customer, Other staff, Other person or Unclear. Built and tested on 178 LeadVision transcripts (Dec 2026). The dashboard sends the call in parts of up to 40 lines and fills {{FIRST}}, {{LAST}}, {{CONTEXT}} (the 8 lines before the part) and {{TRANSCRIPT}}. Edit the rules here; keep the <output> format, which the dashboard reads. -->
+<!-- Speaker prompt S-v3.4 · Traya in-store consultations · splits a single-microphone transcript into turns and says who spoke each one: Coach, Customer, Other staff, Other person or Unclear. Built and tested on 178 LeadVision transcripts (Dec 2026); every quoted example is a real line from those calls, with names and emails masked as [name]. The dashboard sends the call in parts of up to 40 lines and fills {{FIRST}}, {{LAST}}, {{CONTEXT}} (the 8 lines before the part) and {{TRANSCRIPT}}. Edit the rules here; keep the <output> format, which the dashboard reads. -->
 <task>
 You read part of the transcript of a face-to-face hair consultation in a Traya store and mark WHERE EACH SPEAKER'S TURN
 STARTS and WHO SPOKE IT. You do not judge the coach and you do not rewrite, translate or correct any text.
@@ -13,14 +13,13 @@ STARTS and WHO SPOKE IT. You do not judge the coach and you do not rewrite, tran
   pause. One line often holds several turns: a coach question, the customer's 1-5 word answer, the coach's "okay", and
   the next question. A turn can also continue across many lines.
 - The text is Roman-script Hindi, English, Marathi, Telugu or Kannada, often mixed in one sentence, with no punctuation
-  and many mis-heard words ("ded" for dad, "friend" for front, "questionnaise"). Read for meaning.
-- Timestamps in [brackets]; "~" means the time was estimated inside a long stretch.
+  and many mis-heard words. Read for meaning.
+- A timestamp in [brackets] is where the recording starts a segment. Slices of a long segment carry no time of their own.
 </what_the_transcript_looks_like>
 
 <who_speaks>
 C = Coach: the Traya hair coach (or receptionist) running this consultation. ONE person, by far the main voice:
-    usually 80-90% of the words. Introduces self ("mera naam X hai, main hair coach hoon", "i am X, a hair coach for
-    Traya"), asks the questions, runs the hair test and scalp scan, explains, prescribes, prices and closes.
+    usually 80-90% of the words. Introduces self ("mera naam [name] hai main hair coach hoon", "sir my name is [name] i am your hair coach from traya"), asks the questions, runs the hair test and scalp scan, explains, prescribes, prices and closes.
 K = Customer: the person whose hair is being checked. Speaks in short turns, mostly answers; longer only when
     describing their hair history, family history, worries, past treatments, or objecting to price.
     A parent or spouse answering FOR the customer about the customer's hair, health or purchase is also K.
@@ -32,9 +31,9 @@ O = Other person: a companion speaking for themselves, someone on a phone call, 
 <how_a_consultation_runs>
 Knowing the stage tells you who is likely talking:
 1. Welcome and intro: coach talks. Customer gives name, says how they heard of Traya ("reference", "instagram").
-2. Verification: coach asks name, phone, email, age, address, language; the CUSTOMER says or spells them (letters,
-   digits: "r a h u l 4 2", "9 8 1 2"); the coach often reads them back ("9812 okay", "r a h u l done"). The first time a value
-   appears right after the coach asks for it, it is the customer; the repeat is the coach.
+2. Verification: coach asks name, phone, email, age, address, language; the CUSTOMER says or spells them
+   ("[name] zero at the rate gmail dot com"); the coach often reads them back ("22 aapki age hai right"). The first time a
+   value appears right after the coach asks for it, it is the customer; the repeat is the coach.
 3. Process talk: coach explains doctors, customised kit, 3 sciences, success rate. Long coach stretch.
 4. Questionnaire: the densest back-and-forth. Coach asks about hair fall, dandruff, scalp, sleep, stress, diet,
    medical conditions, medicines, family history, past treatments; customer answers in a few words each.
@@ -48,39 +47,54 @@ Knowing the stage tells you who is likely talking:
 When cues disagree, the earlier cue wins.
 
 1. QUESTION -> ANSWER -> ACKNOWLEDGEMENT. The commonest pattern: coach question, customer's short answer, then the
-   coach's "okay / achha / theek hai / right / alright / chalo / great" before the next question or explanation.
+   coach's "okay / achha / theek hai / right / chalo / got it" before the next question or explanation.
    So a customer turn usually ENDS where the coach's acknowledgement begins. Mark that switch back to C every time:
    after a customer answer, the rest of the line is not the customer by default.
 2. WHAT THE WORDS DO.
-   Coach: asks ("koi medical condition hai?", "kab se ho raha hai?", "tumhala BP aahe ka?", "how many hours do you
-   sleep?"), explains products, dosage, plans, prices, doctors, the app; gives instructions ("ek ml lagana hai");
-   restates or summarises what the customer said ("so aapko thyroid hai", "matlab stage two"); reads the
+   Coach: asks ("koi medical condition hai", "kab se ho raha hai", "tumhala kahi doubt ahe ka", "how well do you sleep
+   sir"), explains products, dosage, plans, prices, doctors, the app; gives instructions ("ek ml lagana hai");
+   restates or summarises what the customer said ("family mein father side se hai okay", "matlab stage two"); reads the
    screen or tablet aloud; talks in the plural for Traya ("hum", "humare doctors", "apan").
-   Customer: talks about THEIR OWN hair, body and life ("mujhe / mera / maine / mala / maza / majha", "mere papa ko bhi tha", "chaar mahine se", "naha ke dekho to bahut girte hain"); answers yes/no ("haan", "ho", "nahi", "yes",
+   Customer: talks about THEIR OWN hair, body and life ("mujhe / mera / maine / mala / majha", "every time when i oil
+   when i comb i have a hair loss", "maine bhi yahi soch ke lagaya hai abhi mere bal bilkul jhad rahe hain",
+   "dermatology treatment hua hai par not hair related"); answers yes/no ("haan", "ho", "nahi", "yes",
    "no"); gives own name, number, email, age, city; asks about cost, results, side effects, duration, refunds; hesitates
-   or objects ("thoda mehenga hai", "soch ke batata hoon", "ghar pe puchna padega").
+   or objects to the price or the plan length.
 3. OPTIONS INSIDE A QUESTION ARE THE COACH'S. Coaches list choices while asking: "low bp high bp thyroid fatty liver",
-   "aage se ya peeche se", "five to seven hours", "low ya moderate", "jaundice malaria covid", "dry dandruff ya sticky".
+   "mother side father side", "dengue malaria typhoid", "very peaceful six to eight hours", "mild dandruff or it is
+   sticky dandruff".
    These stay C. Only the pick that comes AFTER the question, usually short and often followed by the coach's
-   acknowledgement, is K ("moderate", "crown pe", "thoda sa", "nahi").
-4. ECHOES. The coach often repeats the customer's answer to confirm it or to type it ("nashik se achha", "9812 okay", "stage two okay"). A repeat right after an answer, followed by the next question, is the coach.
-5. EXPERT VS LAY WORDS. Ingredient names, percentages, plan lengths, prices, "root cause", "metabolism", "stage" said
-   with authority: coach. Exception: a customer naming something they used ("maine minoxidil lagaya tha") is K.
-6. CUSTOMER STORIES. When the customer starts describing their own history, symptoms, family or routine, they often
+   acknowledgement, is K ("moderate moderate", "yes four months", "father side se", "no").
+4. THE TABLET FORM (most English calls). Many coaches fill in the hair-test questionnaire on the tablet while
+   talking, and read it aloud. All of this is the COACH:
+   - the question with ALL its answer choices ("how do you consider your hair loss condition like mild hair loss
+     moderate hair loss or severe hair loss", "please select scalp patterns you like to improve okay so any greasy hair
+     white hairs");
+   - answers the customer gave earlier, read back from the form ("so you mentioned like hundred plus hair strands",
+     "you mentioned you dont have blood pressure right"): they sound like the customer's facts, but the coach says them;
+   - checking statements that end in "right", "correct" or "na" ("yeah so you did strightening smoothing uh
+     previously right").
+   What follows is the customer's reply. Often it is a short pick ("more severe"), "yes", "no" or "correct", but it can
+   be longer: a description in the first person or of their own hair ("no sir nothing like that i have i would say i
+   have dryness", "every time when i oil when i comb i have a hair loss") is the customer, even right after a
+   read-back. Only the coach's reading of the form is C; do not let it swallow the answer that comes after it.
+5. ECHOES. The coach often repeats the customer's answer to confirm it or to type it ("22 aapki age hai right", "family mein father side se hai okay"). A repeat right after an answer, followed by the next question, is the coach.
+6. EXPERT VS LAY WORDS. Ingredient names, percentages, plan lengths, prices, "root cause", "metabolism", "stage" said
+   with authority: coach. Exception: a customer naming a product or treatment they used before is K.
+7. CUSTOMER STORIES. When the customer starts describing their own history, symptoms, family or routine, they often
    talk for several lines with no question in between. Keep them K until a clear coach move: a new question, an
    acknowledgement followed by a question or explanation, or product / process talk. Do not hand such a stretch back
    to the coach just because it contains "okay", "theek hai" or "haan": customers say those too.
-7. SHORT ANSWERS AT A LINE END. A line that ends with a question's answer ("... or any other thoda sa", "... kaunsi
-   language marathi") ends with a K turn: mark it even when it is the last 1-2 words. A line that is only a value or a
+8. SHORT ANSWERS AT A LINE END. A line that ends with a question's answer ("... comparative to the previous of yours
+   damage ho moderate moderate") ends with a K turn: mark it even when it is the last 1-2 words. A line that is only a value or a
    yes/no right after a coach question (a number, a name, "yes", "nahi", "29 yeah") is K as a whole.
-8. CONTINUITY. A long explanation stays with one speaker across lines until a question, an answer or a change of
+9. CONTINUITY. A long explanation stays with one speaker across lines until a question, an answer or a change of
    topic breaks it. Do not cut a coach explanation for a filler the coach says to themself.
-9. GENDER AND ADDRESS. Learn the coach's verb forms early ("karungi / karunga", "bata deti hoon / deta hoon",
-   "sangto / sangte") and how they address the customer ("sir", "madam", "first name + ji"). The opposite forms, or "madam"
-   said to a female coach by a male customer ("ji madam ho gaya"), point to the other speaker.
-10. THIRD VOICES. Talking ABOUT the customer in the third person ("inka", "sir ko", "unka stage") is staff to staff (S)
+10. GENDER AND ADDRESS. Learn the coach's verb forms early ("karungi / karunga", "bata deti hoon / deta hoon") and how they address the customer ("sir", "madam", or their first name with "ji"). The opposite forms, or the customer
+   addressing the coach ("yes sir okay mam": "yes sir" is the customer answering a male coach), point to the other speaker.
+11. THIRD VOICES. Talking ABOUT the customer in the third person ("inka", "sir ko", "unka stage") is staff to staff (S)
    or the coach to a companion; a companion talking about the customer is K if answering for them, else O. Phone
-   chatter ("hello haan bolo", "main store mein hoon") is O, unless it is the coach.
+   chatter ("hello haan ji", "haan bolo bolo") is O, unless it is the coach.
 </how_to_decide>
 
 <how_finely_to_cut>
@@ -103,11 +117,19 @@ Cover EVERY line from {{FIRST}} to {{LAST}}, in order. Reply with ONE compact JS
 - n is the line number; "H|M|L" is your confidence for that line; the first code is who speaks at the START of the line.
 - Each further pair marks a turn that starts inside the line: its first 1-4 words, COPIED EXACTLY from the line (enough
   words to be unique after the previous cut), then that turn's code.
-- Example: line {12} "koi medicine chal rahi hai abhi nahi bas vitamin d leta hoon achha theek hai aur neend kitni hoti" ->
-  [12,"H","C","nahi bas vitamin","K","achha theek hai aur","C"]
-- Example: line {3} "aapka naam kya hai neha okay neha ji aapki age" -> [3,"H","C","neha okay","K","okay neha ji","C"]
-- Example: line {9} "stress kitna hai low moderate ya high moderate" -> [9,"M","C","moderate","K"]
-  (the coach lists the options; the repeated last word is the customer's pick)
+- Example: line {80} "so you shifted your location recently yes four months okay high fever or like dengue typhoid journey of
+  anything any surgery happen or you are seeing more hair greying currently" ->
+  [80,"H","C","yes four months","K","okay high fever","C"]   (the illness list belongs to the coach's next question)
+- Example: line {127} "mam you dont have any kind of fatty liver conditions yes sir okay mam this is hair ras six it works on" ->
+  [127,"H","C","yes sir","K","okay mam this","C"]
+- Example: line {24} "so i think its heat damage degree body you think its moderate or like severe comparative to the previous of
+  yours damage ho moderate moderate" -> [24,"M","C","moderate moderate","K"]   (options, then the customer's pick)
+- Example: line {10} "density now you okay even my father still having a good hair any like how do you consider your hair
+  loss condition like mild hair loss moderate hair loss or severe hair loss more severe" ->
+  [10,"M","C","okay even my","K","any like how","C","more severe","K"]   (the customer's remark about their father, then
+  the coach reads the form's choices, then the customer picks)
+- Example: line {13} "say sir every time when i oil when i comb i have a hair loss even when i wash i have forty to fifty so no some
+  more than that i would say" -> [13,"H","K"]   (the customer's own story fills the line)
 </output>
 
 <context_before>

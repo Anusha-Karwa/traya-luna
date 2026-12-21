@@ -24,10 +24,15 @@ that calls everything Coach, because the coach says about 85% of the words).
 
 Run: `OPENROUTER_API_KEY=... EVAL_DIR=/path/to/eval python3 tools/speaker-eval/evalset.py app/speaker_prompt.txt v3`
 
-## Candidate prompt S-v3.2 (not live yet)
+## Results (customer F1, mean of several runs, GPT-5.6 Luna, reasoning medium)
 
-`S-v3.2-candidate.txt` replaces every made-up example in S-v3.1 with a real line from the English calls (names and
-emails masked as [name]); each quoted phrase was checked against the 178 transcripts. It goes live as
-`app/speaker_prompt.txt` only once it scores at least as well as S-v3.1 on the English test excerpts:
+| Prompt | Original set: 6 excerpts, 3,340 words, mostly Hindi / Marathi | English set: 5 excerpts, 2,573 words |
+| --- | --- | --- |
+| Everything labelled Coach | 0.00 | 0.00 |
+| S-v2 | 0.77 | not run |
+| S-v3.1 (made-up examples) | 0.83 | 0.78 (precision 73%, recall 84%) |
+| S-v3.2 (real examples) | 0.84 | 0.78 (73% / 83%) |
+| S-v3.3 (+ tablet-form rule) | 0.86 | 0.78 (82% / 75%) |
+| **S-v3.4 (live)** | **0.86** | **0.78 (80% / 76%)** |
 
-`GOLD=gold_en EVAL_DIR=... python3 tools/speaker-eval/evalset.py tools/speaker-eval/S-v3.2-candidate.txt v3`
+`GOLD=gold_en` picks the English hand labels. `USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.
