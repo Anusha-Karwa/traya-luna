@@ -38,12 +38,23 @@ On Windows PowerShell, run `$env:OPENROUTER_API_KEY="your_key"` and then `python
 
 ## Coach / customer segmentation (speaker pass)
 
-Store recordings come from one microphone, so most transcripts have no speaker labels, or unreliable ones ("Speaker 0 / Speaker 1").
+Store recordings come from one microphone. In the LeadVision files every segment is labelled "agent" (175 of 178
+sample calls), the customer is never labelled, and half the calls arrive as one segment for the whole 40-minute visit.
 
-- **Before:** the audit request itself worked out who was speaking. The audit prompt's rule G5 says "Speaker labels are often missing or wrong. Decide who spoke from content; tag doubtful cases Transcript risk", and the transcript loader adds a "[No coach / customer labels…]" note when the file has none. This happened inside the same GPT request that fills the 99 checks, so nobody could see or correct the split.
-- **Now (optional, on by default):** with **Segment coach / customer first** ticked (upload page and audit setup), every audit starts with one extra GPT request using `app/speaker_prompt.txt` (S-v2). It labels every line as Coach, Customer, Other staff, Other person or Unclear, with a confidence and any lines that hold two speakers. The audit then reads the labelled transcript (`[00:09] Customer: …`) instead of guessing. Untick the box to go back to the old behaviour.
-- **Check and correct:** **Segment speakers for selected** runs only the speaker pass, so the split can be checked before filling. The **Speakers** button on a call opens every line with its label: filter by Unclear, Low confidence or Two speakers, change any label (marked "(QA)" in what the audit reads), download the labelled transcript, or edit the speaker prompt (kept in the browser; **Reset** goes back to the file).
-- The labels are saved on the call and reused by every re-fill. If the transcript changes, they are dropped and made again. If the speaker pass fails, the audit still runs on the unlabelled transcript and says so in the transcript issues.
+- **Loading:** "agent" (or numbered clusters such as "agent 1 / agent 2") is treated as no label, not as Coach.
+  Stretches longer than 35 words are sliced into ~35-word lines with estimated times (`[~12:34]`).
+- **Speaker pass (on by default):** with **Segment coach / customer first** ticked, the call is sent to GPT in parts of
+  40 lines (with the 8 lines before each part as context), using `app/speaker_prompt.txt` (S-v3.1). GPT marks where
+  every turn starts inside each line and who spoke it: Coach, Customer, Other staff, Other person or Unclear. The audit
+  then reads one turn per line (`[~01:35] Customer: mahine se ho raha hai`). Untick the box to use the old behaviour
+  (the audit infers speakers itself, rule G5).
+- **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
+  split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
+  panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).
+- **Tested:** on 3,340 hand-labelled words from six calls, S-v3.1 finds the customer's words with F1 0.83 (0.85 with
+  three runs), against 0.77 for the first prompt (S-v2) and 0 for labelling everything Coach. See `tools/speaker-eval/`.
+- Labels are saved on the call and reused by every re-fill; a changed transcript drops them. If segmentation fails, the
+  audit runs on the unlabelled transcript and says so in its transcript issues.
 
 ## The framework comes from a Google Sheet
 
@@ -65,12 +76,13 @@ The **scoring guide** for the model (how strict to be, NA first, when Critical i
 |---|---|
 | `app/index.html` | The page that is published (built from `src/`) |
 | `app/prompt.txt` | The audit prompt, P-v5 (built by `build/build_prompt.py`) |
-| `app/speaker_prompt.txt` | The speaker prompt, S-v2: the rules for who is Coach, Customer, Other staff, Other person or Unclear |
+| `app/speaker_prompt.txt` | The speaker prompt, S-v3.1: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
 | `app/rubric.json` | The framework rows, CRM fields, rulings, edge cases and the two BAU forms with each line's linked checks (built by `build/build_prompt.py`) |
 | `src/head.html` | Page head and base styles |
 | `src/extra.css` | Additional styles |
 | `src/body.html` | Page layout |
 | `src/speakers.js` | The speaker pass: segmentation before the audit and the Speakers panel |
+| `tools/speaker-eval/` | Scripts that test the speaker prompt against hand-labelled transcripts (no customer data in the repository) |
 | `src/app.js` | The application: pipeline, audit, scoring, comparison and loop, reports, Auto QA sheet rows, Auto vs manual sheet |
 | `src/transcript-loader.js` | Reads transcript files (LeadVision JSON, subtitles, CSV, Word), detects the language, marks long silences |
 | `src/assemble.py` | Builds `app/index.html` from `src/` |

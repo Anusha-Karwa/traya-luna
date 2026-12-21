@@ -1,5 +1,6 @@
 /* ---------- transcript loading ---------- */
 const tc=v=>{if(v==null||v==='')return'';if(typeof v==='string'&&/^\d{1,2}:\d{2}(:\d{2})?([.,]\d+)?$/.test(v.trim()))return v.trim().replace(/[.,]\d+$/,'');const n=+v;if(!isFinite(n))return String(v);const t=Math.floor(n),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return(h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+const SLICE=35;
 const line=(t,sp,tx)=>`${t!==''?'['+t+'] ':''}${sp?sp+': ':''}${String(tx).replace(/\s+/g,' ').trim()}`;
 function fromCues(txt){const out=[];for(const b of txt.replace(/\r/g,'').split(/\n\s*\n/)){const ls=b.split('\n').filter(Boolean);const i=ls.findIndex(l=>l.includes('-->'));if(i<0)continue;
   const st=ls[i].split('-->')[0].trim().replace(',','.').split(':').map(Number);const sec=st.length===3?st[0]*3600+st[1]*60+st[2]:st[0]*60+st[1];
@@ -16,16 +17,24 @@ function fromJSON(j){
   const md=j?.metadata||{};META={callId:j?.call_id||j?.id||'',dur:+j?.audio_duration_seconds||+j?.duration||0,lang:j?.language||md.language||'',file:md.file_name||'',source:[md.product,md.model].filter(Boolean).join(' '),usecase:md.usecase||''};
   const T=['start','start_time','startTime','begin','offset','timestamp','time','start_seconds'],E=['end','end_time','endTime','end_seconds'],SP=['speaker','speaker_label','speakerLabel','speaker_role','role','participant','channel','speaker_name','name'],TX=['text','transcript','utterance','content','sentence','message'];
   const raw=a.map(o=>pick(o,T)).filter(v=>typeof v==='number');const ms=/^ms|milli/i.test(md.timestamp_unit||'')||(!md.timestamp_unit&&raw.length&&Math.max(...raw)>36000);const sec=v=>typeof v==='number'?(ms?v/1000:v):v;
-  const roles=new Set(a.map(o=>String(pick(o,SP)??'').toLowerCase()));const generic=roles.size<=1&&[...roles].every(r=>/^(speaker|unknown|spk|)$/.test(r));
-  META.labels=!generic;const out=[];let prevEnd=null,gaps=0;
+  /* speech-to-text that cannot tell the voices apart labels every turn the same ("agent", "speaker"), or numbers voice clusters
+     ("agent 1 / agent 2", "speaker 0 / 1"): those are not roles. Only a file that names the customer separately has real labels. */
+  const roles=new Set(a.map(o=>String(pick(o,SP)??'').toLowerCase().trim()));const cluster=r=>/^(agent|speaker|spk|voice|channel|unknown)?\s*\d*$/.test(r);
+  const generic=[...roles].every(cluster),voices=generic&&roles.size>1;
+  META.labels=!generic;const out=[];let prevEnd=null,gaps=0,sliced=0;
   for(const o of a){let tx=pick(o,TX);if(tx==null&&Array.isArray(o.elements))tx=o.elements.map(e=>e.value).join('');if(tx==null&&Array.isArray(o.words))tx=o.words.map(w=>w.word||w.text).join(' ');if(!tx||!String(tx).trim())continue;
     const st=sec(pick(o,T)),en=sec(pick(o,E));
     if(typeof st==='number'&&typeof prevEnd==='number'&&st-prevEnd>=45){out.push(`[${tc(prevEnd)}–${tc(st)}] (no speech transcribed for ${Math.round(st-prevEnd)} s)`);gaps++}
     if(typeof en==='number')prevEnd=en;else if(typeof st==='number')prevEnd=st;
-    out.push(line(tc(st),generic?'':roleName(pick(o,SP)),tx))}
+    const sp=voices?'Voice '+(String(pick(o,SP)).match(/\d+/)||['?'])[0]:generic?'':roleName(pick(o,SP));
+    /* a long stretch with no pause (often the whole call) is sliced every ~35 words, times estimated inside it */
+    const ws=String(tx).replace(/\s+/g,' ').trim().split(' ');
+    if(ws.length>SLICE){const n=Math.ceil(ws.length/SLICE),size=Math.ceil(ws.length/n);sliced++;
+      for(let i=0;i*size<ws.length;i++){const t=i===0?tc(st):typeof st==='number'&&typeof en==='number'&&en>st?'~'+tc(st+(en-st)*i*size/ws.length):'';out.push(line(t,sp,ws.slice(i*size,(i+1)*size).join(' ')))}}
+    else out.push(line(tc(st),sp,tx))}
   META.gaps=gaps;
   const head=[];if(META.source||META.callId)head.push(`[Transcript: ${[META.source,META.callId,META.usecase,META.dur?`${Math.round(META.dur/60)} min audio`:'',META.lang].filter(Boolean).join(' · ')}]`);
-  if(generic)head.push('[No coach / customer labels in this transcript: decide who is speaking from the content (G5). Gaps of 45 s or more are marked, e.g. while the tablet test or the scalp scan ran.]');
+  if(generic)head.push(`[No coach / customer labels in this transcript${voices?' (Voice 1 / Voice 2 are audio clusters, often wrong)':''}: decide who is speaking from the content (G5). Gaps of 45 s or more are marked, e.g. while the tablet test or the scalp scan ran.${sliced?' Long stretches with no pause are split every ~35 words; times marked ~ are estimated.':''}]`);
   return[...head,...out].join('\n')}
 function csvRows(t,d){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'&&t[i+1]==='"'){f+='"';i++}else if(c==='"')q=false;else f+=c}else if(c==='"')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'){row.push(f.replace(/\r$/,''));rows.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
 function fromCSV(t,d){const rs=csvRows(t,d);if(!rs.length)return'';const h=rs[0].map(x=>x.toLowerCase().trim());const fi=re=>h.findIndex(x=>re.test(x));

@@ -16,3 +16,8 @@ node_modules/
 
 # the framework Google Sheet link stays on your computer
 framework_sheet.txt
+
+# speaker-eval: transcripts, hand labels and outputs stay outside the repository
+tools/speaker-eval/gold/
+tools/speaker-eval/out/
+tools/speaker-eval/data*/

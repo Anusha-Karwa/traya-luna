@@ -1,43 +1,82 @@
-/* ---------- speaker pass: who said each line (Coach / Customer / …), run before the audit ----------
+/* ---------- speaker pass: where each turn starts and who said it (Coach / Customer / …), run before the audit ----------
    The prompt is app/speaker_prompt.txt. Its result is saved on the call (st.spk) and the audit reads the labelled
    transcript instead of working the speakers out itself. QA can change any label in the Speakers panel. */
 const SPK={C:'Coach',K:'Customer',S:'Other staff',O:'Other person','?':'Unclear'},SPK_CODES=['C','K','S','O','?'];
 let SPK_ON=(()=>{try{return localStorage.getItem('aqa-spk')!=='0'}catch(_){return true}})();
 let SPK_PROMPT_DEFAULT='',SPK_PROMPT='',SPK_KEY='',SPK_FILT='all';const SPK_BUSY={};
-function spkVer(){return 'S-v2'+(SPK_PROMPT&&SPK_PROMPT!==SPK_PROMPT_DEFAULT?' (edited)':'')}
+const SPK_WIN=40,SPK_CTX=8,SPK_PAR=3;/* lines per request (the size that was tested), lines of context before each window, requests at a time */
+let SPK_RUNS=(()=>{try{return +localStorage.getItem('aqa-spk-runs')===3?3:1}catch(_){return 1}})();/* 3 = ask three times and take the majority, word by word */
+function spkBase(){return((SPK_PROMPT_DEFAULT.match(/Speaker prompt (S-v[\d.]+)/)||[])[1])||'S-v3'}
+function spkVer(){return spkBase()+(SPK_PROMPT&&SPK_PROMPT!==SPK_PROMPT_DEFAULT?' (edited)':'')}
 function spkHash(s){s=String(s||'');let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36)+'.'+s.length}
 /* the spoken lines of a transcript: header lines in [brackets] and silence markers are left out */
 function tLines(t){const out=[];String(t||'').split('\n').forEach((raw,i)=>{let s=raw.trim();if(!s||/^\[(Transcript:|No coach|Speakers labelled)/.test(s)||/\(no speech transcribed/.test(s))return;
-  let ts='';const m=s.match(/^\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*/);if(m){ts=m[1];s=s.slice(m[0].length)}
-  let sp='';const lm=s.match(/^([^:\[\]{}]{1,24}):\s+(.*)$/);if(lm&&/^(coach|customer|agent|client|caller|staff|speaker|spk|other|unclear|receptionist|कोच|ग्राहक|कस्टमर|s\d|\d)/i.test(lm[1].trim())){sp=lm[1].trim();s=lm[2]}
+  let ts='';const m=s.match(/^\[(~?\d{1,2}:\d{2}(?::\d{2})?)\]\s*/);if(m){ts=m[1];s=s.slice(m[0].length)}
+  let sp='';const lm=s.match(/^([^:\[\]{}]{1,24}):\s+(.*)$/);if(lm&&/^(coach|customer|agent|client|caller|staff|speaker|spk|voice|other|unclear|receptionist|कोच|ग्राहक|कस्टमर|s\d|\d)/i.test(lm[1].trim())){sp=lm[1].trim();s=lm[2]}
   if(s.trim())out.push({i,ts,sp,text:s.trim()})});return out}
-function spkValid(st){const p=st?.spk;return !!(p&&p.sig===spkHash(st.transcript)&&Array.isArray(p.codes)&&p.codes.length)}
-function spkCut(text,at){return[text.slice(0,at).trim(),text.slice(at).trim()]}
-/* the transcript the audit reads: every line carries its speaker */
-function spkTranscript(st){const t=st?.transcript||'';if(!SPK_ON||!spkValid(st))return t;const L=tLines(t),p=st.spk,ed=p.edited||{},by={};L.forEach((x,k)=>by[x.i]=k);
-  const out=[`[Speakers labelled before the audit by the speaker pass ${p.ver||'S-v2'}${Object.keys(ed).length?', corrected by QA where marked (QA)':''}: Coach, Customer, Other staff, Other person, Unclear. Trust these labels; for Unclear lines decide from the content and tag Transcript risk.]`];
+/* turns: for each line, where each speaker's turn starts inside it ([{at, code}], the first at 0) */
+function spkTurns(p){if(Array.isArray(p?.turns))return p.turns;/* an S-v2 result: one code per line and at most one split */
+  return(p?.codes||[]).map((c,k)=>{const t=[{at:0,code:c}],s=p.split?.[k];if(s&&s.at>0)t.push({at:s.at,code:s.code});return t})}
+function spkValid(st){const p=st?.spk;return !!(p&&p.sig===spkHash(st.transcript)&&spkTurns(p).length)}
+/* the pieces of one line, each with its speaker */
+function spkPieces(text,turns){return(turns||[{at:0,code:'?'}]).map((t,i,a)=>({i,code:t.code,text:text.slice(t.at,i+1<a.length?a[i+1].at:text.length).trim()})).filter(x=>x.text)}
+/* where a quoted phrase starts in a line, at a word boundary, after position `from` */
+function spkFind(text,phrase,from){const T=text.toLowerCase(),P=String(phrase||'').toLowerCase().replace(/\s+/g,' ').trim();if(!P)return -1;
+  for(let at=T.indexOf(P,from);at>=0;at=T.indexOf(P,at+1))if(at>from&&/\s/.test(T[at-1]||' '))return at;return -1}
+/* the transcript the audit reads: every turn on its own line with its speaker */
+function spkTranscript(st){const t=st?.transcript||'';if(!SPK_ON||!spkValid(st))return t;const L=tLines(t),p=st.spk,T=spkTurns(p),ed=p.edited||{},by={};L.forEach((x,k)=>by[x.i]=k);
+  const out=[`[Speakers labelled before the audit by the speaker pass ${p.ver||'S-v3'}${Object.keys(ed).length?', corrected by QA where marked (QA)':''}: each line is one turn by Coach, Customer, Other staff, Other person or Unclear. Trust these labels; for Unclear turns decide from the content and tag Transcript risk.]`];
   t.split('\n').forEach((raw,i)=>{if(/^\s*\[No coach \/ customer labels/.test(raw))return;const k=by[i];if(k==null){out.push(raw);return}
-    const x=L[k],tag=x.ts?`[${x.ts}] `:'',q=ed[k]?' (QA)':'',lab=SPK[p.codes[k]]||'Unclear',sp=p.split?.[k];
-    if(sp&&sp.at>0&&sp.at<x.text.length){const[a,b]=spkCut(x.text,sp.at);out.push(`${tag}${lab}${q}: ${a}`);out.push(`${tag}${SPK[sp.code]||'Unclear'}${q}: ${b}`)}
-    else out.push(`${tag}${lab}${q}: ${x.text}`)});return out.join('\n')}
-function spkInput(st){const L=tLines(st.transcript);
-  const num=L.map((x,k)=>`{${k+1}} ${x.ts?'['+x.ts+'] ':''}${x.sp?'‹file: '+x.sp+'› ':''}${x.text}`).join('\n');
-  return{L,input:(SPK_PROMPT||SPK_PROMPT_DEFAULT).replace(/^<!--[\s\S]*?-->\s*/,'').replace(/\{\{LINE_COUNT\}\}/g,String(L.length)).replace('{{TRANSCRIPT}}',num)}}
+    const x=L[k],tag=x.ts?`[${x.ts}] `:'';for(const pc of spkPieces(x.text,T[k]))out.push(`${tag}${SPK[pc.code]||'Unclear'}${ed[k+'.'+pc.i]?' (QA)':''}: ${pc.text}`)});return out.join('\n')}
+function spkNum(L,a,b){return L.slice(a,b).map((x,j)=>`{${a+j+1}} ${x.ts?'['+x.ts+'] ':''}${x.sp?'‹'+x.sp+'› ':''}${x.text}`).join('\n')}
+function spkInput(L,a,b){return(SPK_PROMPT||SPK_PROMPT_DEFAULT).replace(/^<!--[\s\S]*?-->\s*/,'').replace(/\{\{LINE_COUNT\}\}/g,String(b-a)).replace(/\{\{FIRST\}\}/g,String(a+1)).replace(/\{\{LAST\}\}/g,String(b))
+  .replace('{{CONTEXT}}',a?spkNum(L,Math.max(0,a-SPK_CTX),a):'(none: this is the start of the call)').replace('{{TRANSCRIPT}}',spkNum(L,a,b))}
+/* one answer -> turns for lines a..b: [n,"H|M|L","code","first words","code",...] per line */
+function spkParse(j,L,a,b,turns,conf){let got=0;
+  for(const e of(j.lines||j.turns||[])){if(!Array.isArray(e)||!e.length)continue;const k=+e[0]-1;if(!(k>=a&&k<b))continue;let r=e.slice(1).map(String);
+    let c='M';if(/^[HML]$/i.test(r[0]||'')&&r.length>1){c=r[0].toUpperCase();r=r.slice(1)}const first=(r[0]||'?').toUpperCase().slice(0,1);
+    const t=[{at:0,code:SPK[first]?first:'?'}];let pos=0;
+    for(let i=1;i+1<r.length;i+=2){const code=String(r[i+1]).toUpperCase().slice(0,1),at=spkFind(L[k].text,r[i],pos);if(at>0&&SPK[code]){if(code!==t[t.length-1].code)t.push({at,code});pos=at}}
+    turns[k]=t;conf[k]=c;got++}
+  return got}
+/* the code each word of a line gets from a set of turns */
+function spkWordCodes(text,turns){const out=[];for(const m of text.matchAll(/\S+/g)){let c='?';for(const t of turns)if(t.at<=m.index)c=t.code;out.push({at:m.index,code:c})}return out}
+/* several runs -> one: the majority per word (a tie that includes Customer goes to Customer, as tested), turns where it changes */
+function spkVote(text,runs){const per=runs.map(t=>spkWordCodes(text,t)),out=[];let split=false;
+  per[0].forEach((w,i)=>{const v={};for(const r of per)v[r[i].code]=(v[r[i].code]||0)+1;const best=Math.max(...Object.values(v));if(best<Math.ceil(per.length/2+0.1))split=true;
+    const code=v.K===best?'K':Object.keys(v).find(c=>v[c]===best);if(!out.length||out[out.length-1].code!==code)out.push({at:out.length?w.at:0,code})});
+  return{turns:out.length?out:[{at:0,code:'?'}],split}}
 async function runSpeakers(st,prog,ctl){if(!SPK_PROMPT&&!SPK_PROMPT_DEFAULT)throw new Error('The speaker prompt is still loading.');
-  const{L,input}=spkInput(st);if(!L.length)throw new Error('No transcript lines to label.');
-  const j=await ask(input,t=>prog&&prog(String(t).replace(' and the rubric','')),ctl);
-  const codes=Array(L.length).fill('?'),conf=Array(L.length).fill('L');let got=0;
-  for(const e of(j.speakers||[])){const n=+(Array.isArray(e)?e[0]:e.n)-1,c=String((Array.isArray(e)?e[1]:e.s)||'').toUpperCase().slice(0,1);if(n>=0&&n<L.length&&SPK[c]){codes[n]=c;conf[n]=String((Array.isArray(e)?e[2]:e.c)||'M').toUpperCase().slice(0,1);got++}}
-  const split={};for(const x of(j.split||[])){if(!Array.isArray(x))continue;const k=+x[0]-1,ph=String(x[1]||'').trim();if(!L[k]||!ph||!SPK[x[2]])continue;const at=L[k].text.toLowerCase().indexOf(ph.toLowerCase());if(at>0)split[k]={at,code:x[2]}}
-  const notes=[...(Array.isArray(j.notes)?j.notes:[])];if(got<L.length)notes.unshift(`GPT left ${L.length-got} of ${L.length} lines without a speaker: they are marked Unclear.`);
-  st.spk={ver:spkVer(),sig:spkHash(st.transcript),codes,conf,auto:codes.slice(),split,voices:String(j.voices||''),notes,edited:{},at:Date.now()};st.spkErr='';return st.spk}
+  const L=tLines(st.transcript);if(!L.length)throw new Error('No transcript lines to label.');
+  const R=SPK_RUNS,wins=[];for(let a=0;a<L.length;a+=SPK_WIN)wins.push([a,Math.min(L.length,a+SPK_WIN)]);
+  const runs=Array.from({length:R},()=>({turns:L.map(()=>null),conf:L.map(()=>'L')})),notes=[],own=ctl||new AbortController();let done=0,failed=0;
+  const jobs=[];for(let r=0;r<R;r++)wins.forEach((w,i)=>jobs.push([r,i]));const total=jobs.length;
+  const say=()=>prog&&prog(total>1?`${done} of ${total} requests done${failed?`, ${failed} failed`:''}`:'GPT is reading the transcript');say();
+  const worker=async()=>{while(jobs.length){const[r,w]=jobs.shift(),[a,b]=wins[w];let j=null,err=null;
+    for(let attempt=0;attempt<3&&!j;attempt++){try{j=await ask(spkInput(L,a,b),null,own,{maxTokens:12000})}catch(e){if(e?.name==='AbortError'||e?.code==='aborted'){own.abort();throw e}err=e;
+      if(attempt<2)await new Promise(ok=>setTimeout(ok,/402|credit|rate|429/i.test(e.message||'')?30000:4000))}}
+    if(j){const T=runs[r].turns,C=runs[r].conf;const tmp=L.map(()=>null);spkParse(j,L,a,b,tmp,C);for(let k=a;k<b;k++)if(tmp[k])T[k]=tmp[k];if(r===0)for(const n of(Array.isArray(j.notes)?j.notes:[]))notes.push(String(n))}
+    else{failed++;notes.unshift(`Lines ${a+1}–${b}${R>1?` (run ${r+1})`:''} could not be segmented (${err?.message||err}).`)}
+    done++;say()}};
+  await Promise.all(Array.from({length:Math.min(SPK_PAR,total)},worker));
+  const turns=[],conf=[];let got=0,unsure=0;
+  L.forEach((x,k)=>{const have=runs.filter(r=>r.turns[k]);if(!have.length){turns.push([{at:0,code:'?'}]);conf.push('L');return}got++;
+    if(have.length===1){turns.push(have[0].turns[k]);conf.push(have[0].conf[k]);return}
+    const v=spkVote(x.text,have.map(r=>r.turns[k]));turns.push(v.turns);const lo=have.some(r=>r.conf[k]==='L');conf.push(v.split||lo?'L':have.every(r=>r.conf[k]==='H')?'H':'M');if(v.split)unsure++});
+  if(!got)throw new Error(notes[0]||'GPT returned no speakers.');
+  if(got<L.length)notes.unshift(`GPT left ${L.length-got} of ${L.length} lines without a speaker: they are marked Unclear.`);
+  if(R>1)notes.unshift(`Asked ${R} times and took the majority, word by word${unsure?`; the runs disagreed on ${unsure} line${unsure>1?'s':''} (marked low confidence)`:''}.`);
+  st.spk={ver:spkVer()+(R>1?` ×${R}`:''),sig:spkHash(st.transcript),turns,conf,auto:turns.map(t=>t.map(x=>x.code)),notes,edited:{},at:Date.now()};st.spkErr='';return st.spk}
 /* before an audit: label the speakers once if the option is on; a failure is noted and the audit goes on unlabelled */
 async function spkEnsure(st,prog,ctl){if(!SPK_ON||spkValid(st))return'';
   try{SPK_BUSY[st.id]=1;prog&&prog('Step 1 of 2: segmenting coach and customer…');await runSpeakers(st,t=>prog&&prog('Step 1 of 2, speakers: '+t),ctl);await saveCall(st);return''}
   catch(e){if(e?.name==='AbortError'||e?.code==='aborted')throw e;st.spkErr=e.message||String(e);return`Speaker pass failed (${st.spkErr}): the rubric was filled from the unlabelled transcript.`}
   finally{delete SPK_BUSY[st.id]}}
-function spkSum(st){if(!spkValid(st))return null;const n={};for(const c of st.spk.codes)n[c]=(n[c]||0)+1;return{n,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver}}
-const spkSumTxt=s=>s?SPK_CODES.filter(c=>s.n[c]).map(c=>`${s.n[c]} ${SPK[c]}`).join(' · ')+(s.edited?` · ${s.edited} corrected`:''):'';
+/* words per speaker and number of turns, for the call list and the panel */
+function spkSum(st){if(!spkValid(st))return null;const L=tLines(st.transcript),T=spkTurns(st.spk),w={},n={};let all=0;
+  L.forEach((x,k)=>{let prev=k?T[k-1]?.at(-1)?.code:null;for(const pc of spkPieces(x.text,T[k])){const c=pc.text.split(/\s+/).length;w[pc.code]=(w[pc.code]||0)+c;all+=c;if(pc.code!==prev)n[pc.code]=(n[pc.code]||0)+1;prev=pc.code}});
+  return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver}}
+const spkSumTxt=s=>s&&s.w?SPK_CODES.filter(c=>s.w[c]).map(c=>`${SPK[c]} ${Math.round(s.w[c]/s.all*100)}%`).join(' · ')+' of words'+(s.n.K?` · ${s.n.K} customer turns`:' · no customer turns')+(s.edited?` · ${s.edited} corrected`:''):'';
 
 /* ---------- the Speakers panel ---------- */
 async function spkOpen(key){SPK_KEY=key;SPK_FILT='all';await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -50,22 +89,26 @@ async function spkRun(keys){keys=keys.filter(k=>!SPK_BUSY[k]);if(!keys.length)re
     catch(e){failed++;const el=$('#spkInfo');if(el)el.textContent=`Could not segment ${k}: ${e.message||e}`}
     finally{delete SPK_BUSY[k];renderPipeline();if(SPK_KEY===k)renderSpeakers();if(pr)pr.textContent=`Speakers: ${done} segmented${failed?`, ${failed} failed`:''}${Q.length?` · ${Q.length} waiting`:''}`}}};
   await Promise.all(Array.from({length:N},worker))}
-async function spkSet(k,code){const st=await spkCall();if(!st||!spkValid(st))return;st.spk.codes[k]=code;st.spk.edited=st.spk.edited||{};if(code===st.spk.auto?.[k])delete st.spk.edited[k];else st.spk.edited[k]=1;await saveCall(st);if(S.id===st.id)S.spk=st.spk;renderSpeakers()}
+async function spkSet(k,i,code){const st=await spkCall();if(!st||!spkValid(st))return;const p=st.spk;if(!Array.isArray(p.turns))p.turns=spkTurns(p).map(t=>t.map(x=>({...x})));
+  const t=p.turns[k]?.[i];if(!t)return;t.code=code;p.edited=p.edited||{};const auto=p.auto?.[k]?.[i]??(p.codes?p.codes[k]:null);if(code===auto)delete p.edited[k+'.'+i];else p.edited[k+'.'+i]=1;
+  await saveCall(st);if(S.id===st.id)S.spk=st.spk;renderSpeakers()}
 function spkDownload(st){const blob=new Blob([spkTranscript({...st,transcript:st.transcript})],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${st.vars?.CALL_ID||st.id} speakers.txt`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 async function renderSpeakers(){const el=$('#spkOut');if(!el)return;if(!SPK_KEY){el.innerHTML='';return}const st=await spkCall();
   if(!st){el.innerHTML='';SPK_KEY='';return}
   const id=st.vars?.CALL_ID||st.id,busy=SPK_BUSY[st.id],ok=spkValid(st),L=ok?tLines(st.transcript):[],p=st.spk,sum=spkSum(st);
   const head=`<div class="cardh"><h2>Speakers · ${esc(id)}</h2><div class="row"><button class="btn sm" data-spkrun="${esc(st.id)}" ${busy?'disabled':''}>${ok?'Segment again':'Segment coach / customer'}</button>${ok?`<button class="btn sm ghost" data-spkdl="${esc(st.id)}">Download labelled transcript</button>`:''}<button class="btn sm ghost" data-spkclose="1">Close</button></div>
     <p class="note">${busy?esc(typeof busy==='string'?busy:'Segmenting…'):ok?`${esc(spkSumTxt(sum))} · ${esc(p.ver||'')} · ${new Date(p.at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${st.audit?' · change a label, then Re-fill the rubric to use it':''}`:st.spk?'The transcript changed since the speakers were labelled: segment again.':st.spkErr?'Last try failed: '+esc(st.spkErr):'Not segmented yet.'}</p>
-    ${ok&&p.voices?`<p class="note">GPT: ${esc(p.voices)}</p>`:''}${ok&&p.notes?.length?`<details class="more"><summary class="note">${p.notes.length} note${p.notes.length>1?'s':''} from GPT</summary><ul class="note">${p.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}</div>`;
-  const cnt=f=>L.filter((x,k)=>f(k)).length,F={all:()=>true,C:k=>p.codes[k]==='C',K:k=>p.codes[k]==='K',other:k=>['S','O'].includes(p.codes[k]),'?':k=>p.codes[k]==='?',low:k=>p.conf?.[k]==='L',edited:k=>p.edited?.[k],split:k=>p.split?.[k]};
-  const FL={all:'All',C:'Coach',K:'Customer',other:'Other',['?']:'Unclear',low:'Low confidence',edited:'Corrected',split:'Two speakers'};
+    ${ok&&p.notes?.length?`<details class="more"><summary class="note">${p.notes.length} note${p.notes.length>1?'s':''} from GPT</summary><ul class="note">${p.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}</div>`;
+  const T=ok?spkTurns(p):[],has=(k,c)=>T[k]?.some(t=>t.code===c);
+  const cnt=f=>L.filter((x,k)=>f(k)).length,F={all:()=>true,K:k=>has(k,'K'),other:k=>has(k,'S')||has(k,'O'),'?':k=>has(k,'?'),low:k=>p.conf?.[k]==='L',edited:k=>Object.keys(p.edited||{}).some(e=>e.split('.')[0]==k),split:k=>(T[k]?.length||0)>1};
+  const FL={all:'All lines',K:'With the customer',other:'With another voice',['?']:'Unclear',low:'Low confidence',edited:'Corrected',split:'Several speakers'};
   const rows=ok?L.map((x,k)=>({x,k})).filter(({k})=>F[SPK_FILT](k)):[];
-  const sel=k=>`<select data-spkline="${k}" class="spk spk-${p.codes[k]==='?'?'U':p.codes[k]}" aria-label="Speaker of line ${k+1}">${SPK_CODES.map(c=>`<option value="${c}" ${p.codes[k]===c?'selected':''}>${SPK[c]}</option>`).join('')}</select>`;
-  const txt=(x,k)=>{const s=p.split?.[k];if(s){const[a,b]=spkCut(x.text,s.at);return `${esc(a)} <span class="spk-split">→ ${esc(SPK[s.code])}:</span> ${esc(b)}`}return esc(x.text)};
+  const sel=(k,i,c)=>`<select data-spkline="${k}" data-spkturn="${i}" class="spk spk-${c==='?'?'U':c}" aria-label="Speaker of turn ${i+1} in line ${k+1}">${SPK_CODES.map(o=>`<option value="${o}" ${c===o?'selected':''}>${SPK[o]}</option>`).join('')}</select>`;
+  const txt=(x,k)=>spkPieces(x.text,T[k]).map(pc=>`<span class="spk-turn">${sel(k,pc.i,pc.code)}${p.edited?.[k+'.'+pc.i]?'<span class="note"> QA</span>':''} ${esc(pc.text)}</span>`).join(' ');
   el.innerHTML=`<div class="card" style="margin-top:14px;border-left:4px solid var(--accent)">${head}
     ${ok?`<div class="chips" style="margin:8px 0">${Object.keys(F).map(f=>`<button data-spkf="${f}" aria-pressed="${SPK_FILT===f}">${FL[f]} (${cnt(F[f])})</button>`).join('')}</div>
-    <div class="scroll" style="max-height:560px"><table class="stack"><thead><tr><th class="num">#</th><th>Time</th><th>Speaker</th><th></th><th>Line</th></tr></thead><tbody>${rows.map(({x,k})=>`<tr><td class="num note">${k+1}</td><td class="ts">${esc(x.ts)}</td><td>${sel(k)}</td><td class="note">${p.edited?.[k]?'QA':p.conf?.[k]==='L'?'low':''}</td><td>${x.sp?`<span class="note">‹${esc(x.sp)}›</span> `:''}${txt(x,k)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No lines match this filter.</td></tr>'}</tbody></table></div>`:''}
+    <div class="scroll" style="max-height:560px"><table class="stack"><thead><tr><th class="num">#</th><th>Time</th><th>Turns: speaker, then what they said</th><th></th></tr></thead><tbody>${rows.map(({x,k})=>`<tr><td class="num note">${k+1}</td><td class="ts">${esc(x.ts)}</td><td>${x.sp?`<span class="note">‹${esc(x.sp)}›</span> `:''}${txt(x,k)}</td><td class="note">${p.conf?.[k]==='L'?'low':''}</td></tr>`).join('')||'<tr><td colspan="4" class="note">No lines match this filter.</td></tr>'}</tbody></table></div>`:''}
+    <p class="note" style="margin-top:10px"><label style="display:inline-flex;gap:6px;align-items:center">Each segmentation asks GPT <select id="spkRuns" style="width:auto;padding:2px 6px"><option value="1" ${SPK_RUNS===1?'selected':''}>once</option><option value="3" ${SPK_RUNS===3?'selected':''}>3 times and takes the majority</option></select></label> · 3 times was a little more accurate and steadier in testing, at 3× the OpenRouter cost.</p>
     <details class="more" style="margin-top:10px"><summary>View and edit the speaker prompt <span class="note">${esc(spkVer())}</span></summary><textarea class="big" id="spkTa" spellcheck="false" style="margin-top:8px;min-height:420px">${esc(SPK_PROMPT)}</textarea><div class="row" style="margin-top:8px"><button class="btn sm ghost" id="spkReset" type="button" ${SPK_PROMPT===SPK_PROMPT_DEFAULT?'disabled':''}>Reset to app/speaker_prompt.txt</button><span class="note">Edits are kept in this browser and used for every new segmentation.</span></div></details>
   </div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -75,9 +118,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.dataset.spkclose){SPK_KEY='';renderSpeakers()}
   else if(b.dataset.spkf){SPK_FILT=b.dataset.spkf;renderSpeakers()}
   else if(b.id==='spkSel'){spkRun([...SEL].filter(k=>IDX.some(c=>c.key===k)))}
-  else if(b.id==='spkReset'){SPK_PROMPT=SPK_PROMPT_DEFAULT;try{localStorage.removeItem('aqa-spk-prompt')}catch(_){}renderSpeakers()}});
-document.addEventListener('change',e=>{const s=e.target.closest('[data-spkline]');if(s)spkSet(+s.dataset.spkline,s.value);
+  else if(b.id==='spkReset'){SPK_PROMPT=SPK_PROMPT_DEFAULT;try{localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}renderSpeakers()}});
+document.addEventListener('change',e=>{const s=e.target.closest('[data-spkline]');if(s)spkSet(+s.dataset.spkline,+s.dataset.spkturn||0,s.value);
+  if(e.target.id==='spkRuns'){SPK_RUNS=+e.target.value===3?3:1;try{localStorage.setItem('aqa-spk-runs',String(SPK_RUNS))}catch(_){}}
   if(e.target.classList?.contains('spkT')){SPK_ON=e.target.checked;for(const x of document.querySelectorAll('.spkT'))x.checked=SPK_ON;try{localStorage.setItem('aqa-spk',SPK_ON?'1':'0')}catch(_){}}});
-document.addEventListener('input',e=>{if(e.target.id==='spkTa'){SPK_PROMPT=e.target.value;try{SPK_PROMPT!==SPK_PROMPT_DEFAULT?localStorage.setItem('aqa-spk-prompt',SPK_PROMPT):localStorage.removeItem('aqa-spk-prompt')}catch(_){}const r=$('#spkReset');if(r)r.disabled=SPK_PROMPT===SPK_PROMPT_DEFAULT}});
-fetch('speaker_prompt.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{SPK_PROMPT_DEFAULT=t;let s=null;try{s=localStorage.getItem('aqa-spk-prompt')}catch(_){}SPK_PROMPT=s||t}).catch(()=>{});
+document.addEventListener('input',e=>{if(e.target.id==='spkTa'){SPK_PROMPT=e.target.value;try{SPK_PROMPT!==SPK_PROMPT_DEFAULT?localStorage.setItem('aqa-spk-prompt-'+spkBase(),SPK_PROMPT):localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}const r=$('#spkReset');if(r)r.disabled=SPK_PROMPT===SPK_PROMPT_DEFAULT}});
+fetch('speaker_prompt.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{SPK_PROMPT_DEFAULT=t;let s=null;try{localStorage.removeItem('aqa-spk-prompt');s=localStorage.getItem('aqa-spk-prompt-'+spkBase())}catch(_){}SPK_PROMPT=s||t}).catch(()=>{});
 for(const x of document.querySelectorAll('.spkT'))x.checked=SPK_ON;

@@ -175,7 +175,12 @@ class Handler(SimpleHTTPRequestHandler):
             messages = payload["messages"]
         except Exception:
             return self.json(400, {"error": "Bad request"})
-        request = {"model": MODEL, "messages": messages, "max_tokens": MAX_TOKENS, "stream": True}
+        # a caller may ask for a smaller answer than the default (the speaker pass needs far less than an audit)
+        try:
+            limit = min(MAX_TOKENS, max(1000, int(payload.get("max_tokens") or MAX_TOKENS)))
+        except (TypeError, ValueError):
+            limit = MAX_TOKENS
+        request = {"model": MODEL, "messages": messages, "max_tokens": limit, "stream": True}
         if REASONING and REASONING != "none":
             request["reasoning"] = {"effort": REASONING, "exclude": True}
         body = json.dumps(request).encode()

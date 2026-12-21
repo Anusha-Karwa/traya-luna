@@ -126,11 +126,11 @@ function varChips(){const el=$('#pVars');if(!el)return;const v=varsFor('AUDIT');
   $('#pState').textContent=edited()?`Edited: runs are labelled ${verLabel()}.`:`Unedited ${VERSION} prompt.`;$('#pReset').disabled=!edited()}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 const elapsed=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?`${s}s`:`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`};
-async function ask(input,prog,ctl){
+async function ask(input,prog,ctl,extra){
   if(!sample)throw new Error('GPT is not available: start the dashboard with server.py and set OPENROUTER_API_KEY.');
   if(!ctl)ctl=abortCtl=new AbortController();
   const started=performance.now();let phase='GPT is reading the transcript and the rubric.';const show=t=>{phase=String(t);prog&&prog(`${phase} · ${elapsed(performance.now()-started)}`)};show(phase);const clock=setInterval(()=>show(phase),1000);
-  let r;try{r=await sample(input,{modelTier:'complex',cache:false,signal:ctl.signal,onText:({text})=>{show(text.length>20?`GPT is writing the answer: ${text.length.toLocaleString()} characters so far.`:'GPT is reading the transcript and the rubric.')}})}finally{clearInterval(clock)}
+  let r;try{r=await sample(input,{...(extra||{}),modelTier:'complex',cache:false,signal:ctl.signal,onText:({text})=>{show(text.length>20?`GPT is writing the answer: ${text.length.toLocaleString()} characters so far.`:'GPT is reading the transcript and the rubric.')}})}finally{clearInterval(clock)}
   let t=r.text.trim().replace(/^```(?:json)?\s*/,'').replace(/```\s*$/,'');
   const a=t.indexOf('{'),b=t.lastIndexOf('}');
   if(a<0||b<a)throw new Error('GPT did not return JSON. Try again.');
@@ -1215,7 +1215,7 @@ async function loadCallState(key){let st=LOCAL[key];if(!st&&db){const s=await db
   if(!st)return null;st={...fresh(),...JSON.parse(JSON.stringify(st))};st.vars=migrate(st.vars);delete st._id;delete st.updated;if(st.audit&&st.fw!==FW){st.audit=null;st.latest=null;st.cmp=null;st.log=[];st.old=true}return st}
 function tInfo(){const el=$('#tInfo');if(!el)return;const t=S.transcript||'';if(!t.trim()&&S.trimmed){el.textContent=`Transcript removed to save space after the report went to Drive (${S.tlines||0} lines). The report and its PDF are kept. New transcripts are now kept. Add this file again with “Add transcripts” to put it back on this call (no copy is made).`;return}
   if(!t.trim()){el.textContent='No call open. Add transcripts in the pipeline, open one from there, or paste a transcript here to start a new call.';return}
-  const n=t.split('\n').filter(Boolean).length,stamped=(t.match(/^\[\d/gm)||[]).length,gaps=(t.match(/\(no speech transcribed/g)||[]).length,nolab=/\[No coach \/ customer labels/.test(t);
+  const n=t.split('\n').filter(Boolean).length,stamped=(t.match(/^\[~?\d/gm)||[]).length,gaps=(t.match(/\(no speech transcribed/g)||[]).length,nolab=/\[No coach \/ customer labels/.test(t);
   const lg=LANGS.includes(S.vars.TRANSCRIPT_LANGUAGE)?S.vars.TRANSCRIPT_LANGUAGE:detectLang(t);
   el.textContent=`${S.old?'Filled earlier with the old 60-check rubric, so it needs filling again with the new framework. ':''}${S.file?S.file+': ':''}${n} lines${lg?` in ${lg}`:''}${stamped?`, ${stamped} with timestamps`:', no timestamps (the 3-minute disclaimer rule can only be judged roughly)'}${spkValid(S)?`. Speakers segmented (${spkSumTxt(spkSum(S))})${SPK_ON?'':': not used, the speaker option is off'}`:nolab?(SPK_ON?'. No coach / customer labels: the speaker pass segments them before the audit':'. No coach / customer labels: the audit works out who is speaking'):''}${gaps?`. ${gaps} silences of 45 s or more marked`:''}. ${S.audit?'Already audited: running again replaces the filled rubric.':'Not audited yet.'}`}
 let batching=false,stopBatch=false,BATCH_CTL=null;const BSTAT={},SEL=new Set();let PFOLD='',PSTAGE='';

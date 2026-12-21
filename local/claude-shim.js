@@ -21,7 +21,7 @@
     try {
       r = await fetch('/api/sample', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages }), signal: opts.signal,
+        body: JSON.stringify(opts.maxTokens ? { messages, max_tokens: opts.maxTokens } : { messages }), signal: opts.signal,
       });
     } catch (e) {
       if (e && e.name === 'AbortError') throw fail('aborted', 'Stopped.');
