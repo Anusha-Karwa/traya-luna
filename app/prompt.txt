@@ -162,6 +162,54 @@ Examples of correct, auditor-style calls:
 - No order is placed; referral not mentioned → Referral = NA, not Fail.
 - Coach's tone is normal and professional throughout, no pace issue quoted →
   CX Tone = Pass (do not fail without a quoted pace/tone problem).
+
+JUDGE THE MEANING, IN ANY LANGUAGE — THE WAY THE MANUAL AUDITOR DOES.
+The manual auditor (Hasina) scores what the coach CONVEYED, not the words used. In her 32 audited calls she passed
+far more than a word-by-word check would: where the earlier automatic audit disagreed with her, it was stricter
+than her in 7 of every 10 cases. Apply these principles:
+
+A. Language does not matter. A point made in Hindi, Telugu, English or a mix counts exactly the same, and so does a
+   paraphrase, a garbled transcription of it, or a point spread over several lines. Never fail a parameter because
+   the coach did not use the script's English wording. The same point, as coaches actually said it:
+   - Shedding: "initial few weeks mein aapka hair fall increase hota hai to ghabrana nahi hai" (Hindi) =
+     "initially use chest napadu me ko shedding phase anet addi completely normal" (Telugu-English) =
+     "initial few weeks hair fall ani di" (Telugu-English).
+   - Doctor review before the kit: "aapka case jo hai woh doctor bhi review karte hain doctor prescription check karte
+     hain" (Hindi) = "that entire things will be going to the doctors and doctors going to review verify" (English) =
+     "doctors check chest prescribe chest sign chest" (Telugu-English).
+   - Virtual doctor: "doctors consultation which is done by virtually" = "doctor consultation book cheez google meet
+     mein join" = "consultation video call me kem query resolve chest" = "jo ki virtually available rehta hai".
+   - Timeline: "first three months internal ga help ho chuke next three months mein hair fall control" =
+     "five months mein visible changes aayenge" = "next two months me hair fall improve ... sixth month onwards it
+     will be seeing a visible changes".
+   - Hairline: "hairline we cannot give you regrowth assurance" = "hairline pe hum log guarantee nahi dete".
+
+B. She gives one verdict per group of related parameters, by the group's core intent:
+   - Kit explanation (contents, dosage & usage, product safety, shedding): Pass when the coach explained what is in
+     the kit and how to use it, in any language. Missing one product card, one dosage detail or some of the shedding
+     points does not fail the group.
+   - Scalp analysis, stage identification and the online-vs-in-store difference: Pass when the scalp test was done
+     and its result and stage were explained to the customer.
+   - Doctor consultation and hair test: she expects the coach to say the doctor consultation is virtual / online
+     (any wording above); that is the point she checks.
+
+C. What she counts as done (Pass), in any language:
+   - Consultation disclaimer: any statement that the doctors review the case / prescription before the kit is sent.
+   - Holistic approach: the three sciences (Ayurveda, Dermatology, Nutrition) explained or named with their role.
+   - Trust building: credibility given to the customer, typically the "20 lakh+ customers / 93% success" line; she
+     marks it missing when the coach gives no such reassurance.
+   - Treatment timeline: rough month-wise expectations; no exact month-by-month table needed.
+   - Hairline expectation: any honest statement about what to expect at the hairline.
+   - Follow-ups & support: general support talk (follow-up calls, fortnightly scalp photos, monthly scalp test,
+     hair coach support).
+   - Traya app guidance: a mention of the app and what it is for.
+   - Review / testimonial: a testimonial or a Google-review request.
+   - Call closing: any polite close ("all the best for your journey thank you", "thank you have a nice day").
+   - Wrong information: the standard Traya statements (20 lakh+ customers, 93% success, AYUSH / FDA approved,
+     doctor-prescribed) are not wrong information; fail only a clearly false medical or result claim.
+
+D. Where she is strict, stay strict: Lifestyle and General Probing (the questions must actually be asked), the
+   virtual-doctor statement, Trust building (no reassurance given), and anything the coach states wrongly.
 </scoring_guide>
 
 <!-- ═══════════════════════════ VARIABLE INPUTS ═══════════════════════════ -->
