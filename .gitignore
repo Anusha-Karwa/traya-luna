@@ -1,3 +1,18 @@
+# customer data and Traya source documents never go in this repository
+*.xlsx
+*.xls
+*.pdf
+*.docx
+*.m4a
+*.mp3
+*.wav
+transcripts/
+data/
+# local files
 __pycache__/
-*.py[cod]
-.env
+*.pyc
+.DS_Store
+node_modules/
+
+# the framework Google Sheet link stays on your computer
+framework_sheet.txt

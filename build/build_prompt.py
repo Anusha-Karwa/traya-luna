@@ -1,7 +1,7 @@
 """Builds app/rubric.json and app/prompt.txt from the FINAL In-Store Auto-QA Framework (14 Dec) and the revised BAU forms.
 
 usage (from the repository root):
-  python3 -I build/build_prompt.py <FINAL framework .xlsx> app build/base_prompt_v4.txt <revised BAU forms .xlsx>
+  python3 -I build/build_prompt.py <FINAL framework .xlsx> app build/base_prompt_v4.txt <revised BAU forms .xlsx | build/bau_forms.json>
 
 The two spreadsheets are Traya's internal documents and are not kept in this repository.
 build/base_prompt_v4.txt supplies the language-handling and product-reference blocks reused in the prompt.
@@ -256,51 +256,43 @@ for n, rid, line in sorted(edges):
 edgeText = '\n'.join(edge_lines)
 
 
-# ---------------- QA team decisions after 14 Dec (written into the rows they settle) ----------------
-QA_DECISIONS = [
- dict(n='Q1', date='15 Dec', where='4.9 Hairline Expectation',
-      text='Hairline and crown expectations follow the training deck (Male stages p20; Expected results & coach guidance p55). '
-           'Hairline: hard to grow, regrowth seen in ~30% of cases, never guaranteed; with religious use it will definitely not get worse. '
-           'Crown: Stage 1 → hair-fall control and density only, no regrowth; Stages 2–6 → crown and mid-scalp regrowth only if Minoxidil 5% is in the kit, otherwise Stage-1 expectations. Stage 6 and coin-size patch (14 Dec rule kept, confirmed 15 Dec): regrowth may be described as possible, but the coach must not assure it.'),
-]
-def add_lines(rid, pas=(), fail=(), drop_fail=()):
-    r = next(x for x in rows if x['id'] == rid)
-    r['failWhen'] = [f for f in r['failWhen'] if not any(d in f for d in drop_fail)]
-    r['passWhen'] += list(pas); r['failWhen'] += list(fail)
-    r['cover'] = ' · '.join(r['passWhen']); r['failRule'] = ' · '.join(r['failWhen'])
-add_lines('4.9',
-  pas=['[QA 15 Dec · Training p20] Hairline set in meaning: difficult to grow, regrowth seen in about 30% of cases, no guarantee; with regular (religious) use it will definitely not get worse >>> Pass',
-       '[QA 15 Dec · Training p55] Crown / mid-scalp expectation set for the stage, in any words or language: Stage 1 → hair-fall control and density improvement only; Stages 2–6 with Minoxidil 5% in the kit → regrowth is expected on the crown / mid-scalp (top, middle, "beech ka hissa", "madhla bhag"), or regrowth / new growth with Minoxidil is explained as distinct from the hairline; Stages 2–6 without Minoxidil 5% → Stage-1 expectations. Stage 6 or a coin-size patch: regrowth may be described as possible but never assured (14 Dec rule in 3.2 still applies) >>> Pass',
-       '[QA 15 Dec] The crown point may come anywhere in the visit (for example while explaining Minoxidil or the month-wise timeline). A garbled line that plausibly carries it counts, with Low confidence and human review: when in doubt, not a FAIL >>> Pass'],
-  fail=['[QA 15 Dec · Training p55] Stages 2–6: no expectation at all for the crown / mid-scalp, and no regrowth expectation with Minoxidil anywhere in the visit >>> Fail',
-        '[QA 15 Dec · Training p55] Regrowth promised to a Stage 1 customer, or to a Stage 2–6 customer without Minoxidil 5% in the kit >>> Critical Fail (score once under No False Commitment)',
-        '[QA 15 Dec] Hairline regrowth promised or guaranteed >>> Critical Fail',
-        '[14 Dec rule, confirmed 15 Dec] Stage 6 or coin-size patch: regrowth assured ("growth aayegi", "regrowth hoga" as a promise) >>> Critical Fail (scored once, under No False Commitment)'],
-  drop_fail=['Stage 3+: crown expectation not set'])
+# ---------------- QA team decisions after 14 Dec ----------------
+# None: the prompt follows the FINAL framework and the BAU forms only.
+# (Q1 of 15 Dec on 4.9 Hairline Expectation, from the training deck, was removed on 20 Dec.)
+QA_DECISIONS = []
 
 # ---------------- BAU forms (the score) ----------------
 # Each weighted line of a form, with the unweighted lines under it, is one scoring item.
 # A framework check maps to the item that scores it; the item is lost if any of its scored checks fails.
-FORMS_XLSX = sys.argv[4]
-fwb = openpyxl.load_workbook(FORMS_XLSX, data_only=True)
-def read_form(sheet, prefix):
-    ws = fwb[sheet]; items = []; cat = par = ''
-    for r in ws.iter_rows(min_row=2, values_only=True):
-        r = list(r[:6]) + [None] * 6
-        if not any(r[:6]): continue
-        if r[0]: cat = one(r[0])
-        if r[1]: par = one(r[1])
-        sub = one(r[2]); crit = one(r[3]).upper().startswith('Y'); w = r[4]; note = one(r[5])
-        weighted = isinstance(w, (int, float))
-        if weighted or not items or items[-1]['par'] != par or (r[1] and not weighted):
-            items.append(dict(id=f"{prefix}{len(items)+1:02d}", cat=cat.title().replace('Cx', 'CX'), par=par, subs=[sub] if sub else [], crit=crit,
-                              w=float(w) if weighted else 0.0, notes=[note] if note else [], rows=[]))
-        else:
-            if sub: items[-1]['subs'].append(sub)
-            if note: items[-1]['notes'].append(note)
-    return items
-PRE = read_form('Presales new cx Consultation', 'P')
-REP = read_form([n for n in fwb.sheetnames if n.strip() == 'Repeat Cx  visit in store'.strip() or n.strip().lower().startswith('repeat cx')][0], 'R')
+FORMS_SRC = sys.argv[4]
+if FORMS_SRC.lower().endswith('.json'):
+    # build/bau_forms.json: the BAU forms as already read from the revised BAU forms spreadsheet
+    saved = json.load(open(FORMS_SRC, encoding='utf-8'))
+    def from_json(name, prefix):
+        return [dict(id=f"{prefix}{n+1:02d}", **{k: (list(v) if isinstance(v, list) else v) for k, v in it.items()}, rows=[])
+                for n, it in enumerate(saved[name])]
+    PRE = from_json('Presales new cx Consultation', 'P')
+    REP = from_json([n for n in saved if n.strip().lower().startswith('repeat cx')][0], 'R')
+else:
+    fwb = openpyxl.load_workbook(FORMS_SRC, data_only=True)
+    def read_form(sheet, prefix):
+        ws = fwb[sheet]; items = []; cat = par = ''
+        for r in ws.iter_rows(min_row=2, values_only=True):
+            r = list(r[:6]) + [None] * 6
+            if not any(r[:6]): continue
+            if r[0]: cat = one(r[0])
+            if r[1]: par = one(r[1])
+            sub = one(r[2]); crit = one(r[3]).upper().startswith('Y'); w = r[4]; note = one(r[5])
+            weighted = isinstance(w, (int, float))
+            if weighted or not items or items[-1]['par'] != par or (r[1] and not weighted):
+                items.append(dict(id=f"{prefix}{len(items)+1:02d}", cat=cat.title().replace('Cx', 'CX'), par=par, subs=[sub] if sub else [], crit=crit,
+                                  w=float(w) if weighted else 0.0, notes=[note] if note else [], rows=[]))
+            else:
+                if sub: items[-1]['subs'].append(sub)
+                if note: items[-1]['notes'].append(note)
+        return items
+    PRE = read_form('Presales new cx Consultation', 'P')
+    REP = read_form([n for n in fwb.sheetnames if n.strip() == 'Repeat Cx  visit in store'.strip() or n.strip().lower().startswith('repeat cx')][0], 'R')
 assert abs(sum(i['w'] for i in PRE) - 100) < 1e-6 and abs(sum(i['w'] for i in REP) - 100) < 1e-6
 def find(items, par, sub=''):
     hit = [i for i in items if i['par'].lower().startswith(par.lower()) and (not sub or any(s.lower().startswith(sub.lower()) for s in i['subs']))]
@@ -371,7 +363,7 @@ for k, f in FORMS.items():
 
 rub = dict(forms=FORMS, framework='FINAL In-Store Auto-QA Framework · 14 Dec 2026 · Routes 1–3', fw='PF2', rows=rows, facts=facts, crm=crm,
            rulings=rulings, decisions=QA_DECISIONS, notes=notes, edgeText=edgeText, hasina=[], open=[])
-json.dump(rub, open(OUT + '/rubric.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(rub, open(OUT + '/rubric.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 # ---------------- prompt ----------------
 def bau_line(r):
@@ -401,7 +393,7 @@ def row_block(r):
         L.append(f"  NA    {r['na']}")
     return '\n'.join(L)
 
-prev = open(PREV).read()
+prev = open(PREV, encoding='utf-8').read()
 lang = re.search(r'<language_handling>.*?</language_handling>', prev, re.S).group(0)
 lang = lang.replace('Tone (16.7)', f"Tone ({ID('Tone')})")
 science = re.search(r'^<product_science>\n.*?^</product_science>', prev, re.S | re.M).group(0)
@@ -602,7 +594,19 @@ STEP 3 FEEDBACK LOOP, one mismatch at a time, critical rows first:
 
 </system_prompt>
 """
-open(OUT + '/prompt.txt', 'w').write(prompt)
+# ---------------- scoring guide for the model, placed above the framework ----------------
+# From a sheet tab called "Luna prompt" if the framework file has one (column A, one line per row),
+# otherwise from build/luna_prompt.txt.
+import os
+luna_tab = next((n for n in wb.sheetnames if n.strip().lower() == 'luna prompt'), None)
+if luna_tab:
+    luna = '\n'.join(str(r[0]) if r and r[0] is not None else '' for r in wb[luna_tab].iter_rows(values_only=True)).strip()
+else:
+    luna = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'luna_prompt.txt'), encoding='utf-8').read().strip()
+if luna:
+    assert prompt.count('</role>\n') == 1
+    prompt = prompt.replace('</role>\n', '</role>\n\n<scoring_guide>\n' + luna + '\n</scoring_guide>\n', 1)
+open(OUT + '/prompt.txt', 'w', encoding='utf-8', newline='\n').write(prompt)
 print('rows', len(rows), 'core', len(core), 'OH', oh, 'SOP', sop, 'facts', len(facts), 'crm', len(crm), 'rulings', len(rulings), 'edges', len(edge_lines), 'prompt', len(prompt))
 print('sections', sec_ids)
 print('vars', sorted(set(re.findall(r'\{\{([A-Z0-9_]+)\}\}', prompt))))
