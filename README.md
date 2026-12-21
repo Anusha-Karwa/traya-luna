@@ -52,6 +52,11 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
 - **Step by step:** the Upload page has a four-step card: 1 upload transcripts, 2 **Segment** every uploaded call,
   3 **Review one by one** (Previous / Next, a list to jump to any call, **Mark reviewed and go to the next**), 4 **Fill
   the rubric** for the reviewed calls (or all segmented ones). The audit uses the reviewed labels.
+- **Is it accurate?** Under the four steps, **Segmentation accuracy** compares GPT's labels with your reviewed labels,
+  word by word, per prompt version (words right, customer F1 / precision / recall, turns corrected). On the Manual
+  comparison page, **With vs without segmentation** fills the rubric a second time without the speaker labels for every
+  segmented call with a manual audit, and shows agreement, recall and specificity against the manual audit for both,
+  with every check where the two differ. It costs one extra audit per call.
 - **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
   split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
   panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).

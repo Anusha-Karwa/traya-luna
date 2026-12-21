@@ -24,7 +24,7 @@ function spkPieces(text,turns){return(turns||[{at:0,code:'?'}]).map((t,i,a)=>({i
 function spkFind(text,phrase,from){const T=text.toLowerCase(),P=String(phrase||'').toLowerCase().replace(/\s+/g,' ').trim();if(!P)return -1;
   for(let at=T.indexOf(P,from);at>=0;at=T.indexOf(P,at+1))if(at>from&&/\s/.test(T[at-1]||' '))return at;return -1}
 /* the transcript the audit reads: every turn on its own line with its speaker */
-function spkTranscript(st){const t=st?.transcript||'';if(!SPK_ON||!spkValid(st))return t;const L=tLines(t),p=st.spk,T=spkTurns(p),ed=p.edited||{},by={};L.forEach((x,k)=>by[x.i]=k);
+function spkTranscript(st){const t=st?.transcript||'';if(!SPK_ON||st?._noSpk||!spkValid(st))return t;const L=tLines(t),p=st.spk,T=spkTurns(p),ed=p.edited||{},by={};L.forEach((x,k)=>by[x.i]=k);
   const out=[`[Speakers labelled before the audit by the speaker pass ${p.ver||'S-v3'}${Object.keys(ed).length?', corrected by QA where marked (QA)':''}: each line is one turn by Coach, Customer, Other staff, Other person or Unclear. Trust these labels; for Unclear turns decide from the content and tag Transcript risk.]`];
   t.split('\n').forEach((raw,i)=>{if(/^\s*\[No coach \/ customer labels/.test(raw))return;const k=by[i];if(k==null){out.push(raw);return}
     const x=L[k],tag=x.ts?`[${x.ts}] `:'';for(const pc of spkPieces(x.text,T[k]))out.push(`${tag}${SPK[pc.code]||'Unclear'}${ed[k+'.'+pc.i]?' (QA)':''}: ${pc.text}`)});return out.join('\n')}
@@ -68,14 +68,16 @@ async function runSpeakers(st,prog,ctl){if(!SPK_PROMPT&&!SPK_PROMPT_DEFAULT)thro
   if(R>1)notes.unshift(`Asked ${R} times and took the majority, word by word${unsure?`; the runs disagreed on ${unsure} line${unsure>1?'s':''} (marked low confidence)`:''}.`);
   st.spk={ver:spkVer()+(R>1?` ×${R}`:''),sig:spkHash(st.transcript),turns,conf,auto:turns.map(t=>t.map(x=>x.code)),notes,edited:{},at:Date.now()};st.spkErr='';return st.spk}
 /* before an audit: label the speakers once if the option is on; a failure is noted and the audit goes on unlabelled */
-async function spkEnsure(st,prog,ctl){if(!SPK_ON||spkValid(st))return'';
+async function spkEnsure(st,prog,ctl){if(!SPK_ON||st._noSpk||spkValid(st))return'';
   try{SPK_BUSY[st.id]=1;prog&&prog('Step 1 of 2: segmenting coach and customer…');await runSpeakers(st,t=>prog&&prog('Step 1 of 2, speakers: '+t),ctl);await saveCall(st);return''}
   catch(e){if(e?.name==='AbortError'||e?.code==='aborted')throw e;st.spkErr=e.message||String(e);return`Speaker pass failed (${st.spkErr}): the rubric was filled from the unlabelled transcript.`}
   finally{delete SPK_BUSY[st.id]}}
 /* words per speaker and number of turns, for the call list and the panel */
 function spkSum(st){if(!spkValid(st))return null;const L=tLines(st.transcript),T=spkTurns(st.spk),w={},n={};let all=0;
   L.forEach((x,k)=>{let prev=k?T[k-1]?.at(-1)?.code:null;for(const pc of spkPieces(x.text,T[k])){const c=pc.text.split(/\s+/).length;w[pc.code]=(w[pc.code]||0)+c;all+=c;if(pc.code!==prev)n[pc.code]=(n[pc.code]||0)+1;prev=pc.code}});
-  return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver,reviewed:st.spk.reviewed||0}}
+  const a={n:0,same:0,tp:0,fp:0,fn:0},A=st.spk.auto;
+  if(Array.isArray(A))L.forEach((x,k)=>{for(const pc of spkPieces(x.text,T[k])){const c=pc.text.split(/\s+/).length,g=A[k]?.[pc.i]??pc.code,r=pc.code;a.n+=c;if(g===r)a.same+=c;if(g==='K'&&r==='K')a.tp+=c;else if(g==='K')a.fp+=c;else if(r==='K')a.fn+=c}});
+  return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver,reviewed:st.spk.reviewed||0,acc:a}}
 const spkSumTxt=s=>s&&s.w?SPK_CODES.filter(c=>s.w[c]).map(c=>`${SPK[c]} ${Math.round(s.w[c]/s.all*100)}%`).join(' · ')+' of words'+(s.n.K?` · ${s.n.K} customer turns`:' · no customer turns')+(s.edited?` · ${s.edited} corrected`:''):'';
 
 /* ---------- the guided flow: 1 upload, 2 segment, 3 review one by one, 4 fill the rubric ---------- */
@@ -90,13 +92,53 @@ function renderFlow(){const el=$('#flowOut');if(!el)return;if(LOADING){el.innerH
     ${step(2,'Segment speakers',busy?`Segmenting ${busy} call${busy>1?'s':''}…`:`${seg.length} of ${all.length} segmented`,all.length&&seg.length===all.length,`<button class="btn sm" id="flowSeg" type="button" ${todo.length&&!busy?'':'disabled'}>Segment ${todo.length?`the ${todo.length} remaining`:'all'}</button>`)}
     ${step(3,'Review speakers',`${rev.length} of ${seg.length} reviewed`,seg.length&&rev.length===seg.length,`<button class="btn sm" id="flowRev" type="button" ${seg.length?'':'disabled'}>Review one by one</button>`)}
     ${step(4,'Fill the rubric',`${filled} of ${all.length} filled`,all.length&&filled===all.length,`<button class="btn sm" id="flowFill" type="button" ${fillRev.length?'':'disabled'}>Fill for the ${fillRev.length} reviewed</button>${fillSeg.length>fillRev.length?`<button class="linkb" id="flowFillAll" type="button" style="margin-left:8px">or all ${fillSeg.length} segmented</button>`:''}`)}
-  </div></div>`}
+  </div>${spkAccHtml(rev)}</div>`}
+const f1of=(tp,fp,fn)=>{const P=tp+fp?tp/(tp+fp):null,R=tp+fn?tp/(tp+fn):null;return{P,R,F:P!=null&&R!=null&&P+R?2*P*R/(P+R):null}};
+const pct=v=>v==null?'–':Math.round(v*100)+'%';
+function spkAccHtml(rev){rev=rev.filter(c=>c.spk?.acc?.n);if(!rev.length)return'<p class="note" style="margin-top:12px"><b>Segmentation accuracy</b> appears here once calls are reviewed: it compares GPT\'s labels with your reviewed ones.</p>';
+  const by={};for(const c of rev){const v=String(c.spk.ver||'?').replace(/ ×\d+$/,'');(by[v]=by[v]||[]).push(c)}
+  const row=(name,cs)=>{const t=cs.reduce((o,c)=>{for(const k of['n','same','tp','fp','fn'])o[k]+=c.spk.acc[k]||0;o.ed+=c.spk.edited||0;return o},{n:0,same:0,tp:0,fp:0,fn:0,ed:0});const f=f1of(t.tp,t.fp,t.fn);
+    return `<tr><td><b>${esc(name)}</b></td><td class="num">${cs.length}</td><td class="num">${pct(t.same/t.n)}</td><td class="num">${f.F==null?'–':f.F.toFixed(2)}</td><td class="num">${pct(f.P)}</td><td class="num">${pct(f.R)}</td><td class="num">${t.ed}</td></tr>`};
+  return `<div style="margin-top:14px"><h3 style="margin:0 0 4px">Segmentation accuracy, from your reviews</h3><p class="note">GPT's labels compared with the labels after your review, word by word, for the ${rev.length} reviewed call${rev.length>1?'s':''}. A review can change a turn's speaker but not move where a turn starts, so this measures wrong speakers only. Calls reviewed without changes count as fully correct.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Prompt version</th><th class="num">Calls</th><th class="num">Words GPT got right</th><th class="num">Customer F1</th><th class="num">Customer precision</th><th class="num">Customer recall</th><th class="num">Turns corrected</th></tr></thead><tbody>${Object.entries(by).map(([v,cs])=>row(v,cs)).join('')}${Object.keys(by).length>1?row('All versions',rev):''}</tbody></table></div></div>`}
 async function spkReview(key){SPK_LIST=flowCalls().filter(c=>c.spk).map(c=>c.key);
   SPK_KEY=key||SPK_LIST.find(k=>!IDX.find(c=>c.key===k)?.spk?.reviewed)||SPK_LIST[0]||'';SPK_FILT='all';await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
 async function spkMarkReviewed(){const st=await spkCall();if(!st||!spkValid(st))return;st.spk.reviewed=Date.now();await saveCall(st);if(S.id===st.id)S.spk=st.spk;
   const i=SPK_LIST.indexOf(st.id),next=SPK_LIST.slice(i+1).concat(SPK_LIST.slice(0,i)).find(k=>!IDX.find(c=>c.key===k)?.spk?.reviewed);
   if(next){SPK_KEY=next;await renderSpeakers();$('#spkOut')?.scrollIntoView({behavior:'smooth',block:'start'})}
   else{await renderSpeakers();renderFlow();$('#flowOut')?.scrollIntoView({behavior:'smooth',block:'start'})}}
+
+/* ---------- does segmentation make the audit agree more with the manual auditor? ---------- */
+let AB_BUSY=false,AB_STOP=false;
+function abRows(audit,man){const auto=Object.fromEntries(rowsOf(audit).map(r=>[r.id,r]));return man.map(m=>({id:m.id,base:auto[m.id]?.outcome||'Not audited (auto)',manual:m.outcome}))}
+function abScore(rows){const a=acc(rows,'base'),c=conf(rows,'base');return{all:a.all,crit:a.crit,n:a.n,tp:c.tp,fn:c.fn,tn:c.tn,fp:c.fp}}
+const abReady=()=>IDX.filter(c=>c.man&&c.spk&&c.stage!=='Uploaded');
+async function abRun(){if(AB_BUSY)return;const keys=abReady().map(c=>c.key);if(!keys.length)return;AB_BUSY=true;AB_STOP=false;const pr=()=>$('#abProg');let done=0;renderAB();
+  const N=Math.max(1,Math.min(3,+($('#conc')?.value||2))),Q=[...keys];
+  const worker=async()=>{while(Q.length&&!AB_STOP){const k=Q.shift();try{const st=await loadCallState(k);if(!st?.manualRows?.length||!spkValid(st))continue;
+      const say=t=>{const el=pr();if(el)el.textContent=`${done} of ${keys.length} done · ${st.vars?.CALL_ID||k}: ${t}`};
+      if(!st.audit||st.auditSpk!==st.spk.ver){say('filling with segmentation…');st.audit=await fullAudit(st,say);st.auditSpk=st.spk.ver;st.fw=FW;st.cmp=null}
+      say('filling without segmentation…');const raw={...st,_noSpk:true};const j=await fullAudit(raw,say);
+      const W=abRows(st.audit,st.manualRows),O=abRows(j,st.manualRows),by=Object.fromEntries(O.map(r=>[r.id,r.base]));
+      st.ab={at:Date.now(),spkVer:st.spk.ver,reviewed:!!st.spk.reviewed,with:abScore(W),without:abScore(O),diff:W.filter(r=>r.base!==by[r.id]).map(r=>({id:r.id,with:r.base,without:by[r.id],manual:r.manual}))};
+      await saveCall(st);if(S.id===st.id)loadState(JSON.parse(JSON.stringify(st)));AB_DATA[k]=st.ab}
+    catch(e){if(e?.name==='AbortError'||e?.code==='aborted')break;const el=pr();if(el)el.textContent=`Could not check ${k}: ${e.message||e}`}
+    done++;renderAB()}};
+  try{await Promise.all(Array.from({length:N},worker))}finally{AB_BUSY=false;renderAB()}}
+const AB_DATA={};
+async function abLoad(){for(const c of IDX.filter(c=>c.man&&c.spk)){if(AB_DATA[c.key])continue;const st=await loadCallState(c.key);if(st?.ab)AB_DATA[c.key]=st.ab}renderAB()}
+function renderAB(){const el=$('#abOut');if(!el||LOADING)return;const ready=abReady(),res=Object.entries(AB_DATA).filter(([k])=>IDX.some(c=>c.key===k));
+  const sum=k=>{const t={tp:0,fn:0,tn:0,fp:0,ok:0,n:0,crit:0};for(const[,a]of res){const x=a[k];t.tp+=x.tp;t.fn+=x.fn;t.tn+=x.tn;t.fp+=x.fp;t.ok+=Math.round(x.all*x.n/100);t.n+=x.n}return{agree:pc1(t.ok,t.n),recall:pc1(t.tp,t.tp+t.fn),spec:pc1(t.tn,t.tn+t.fp)}};
+  const W=sum('with'),O=sum('without'),d=(a,b)=>a==null||b==null?'':` (${a>b?'+':''}${Math.round((a-b)*10)/10} pts)`;
+  const diffs={better:0,worse:0,other:0};for(const[,a]of res)for(const x of a.diff){if(x.with===x.manual)diffs.better++;else if(x.without===x.manual)diffs.worse++;else diffs.other++}
+  el.innerHTML=`<div class="card" style="margin-top:14px;border-left:4px solid var(--accent)"><div class="cardh"><h2>With vs without segmentation</h2><p class="note">For each call with a manual audit and segmented speakers, the rubric is filled twice: with the speaker labels and without them (the audit works the speakers out itself, as before). Both are compared with the manual audit. It costs one extra audit per call.</p></div>
+    <div class="row"><button class="btn" id="abGo" type="button" ${ready.length&&!AB_BUSY?'':'disabled'}>Run the check for ${ready.length} call${ready.length===1?'':'s'}</button>${AB_BUSY?'<button class="btn ghost" id="abStop" type="button">Stop</button>':''}<span class="prog ${AB_BUSY?'pulse':''}" id="abProg"></span></div>
+    ${ready.length?'':'<p class="note">Needs calls that are segmented, filled and have a manual audit attached.</p>'}
+    ${res.length?`<div class="kpis" style="margin-top:12px">${kpi('Agreement with the manual audit',`${fmtP(W.agree)} vs ${fmtP(O.agree)}`,`with vs without segmentation${d(W.agree,O.agree)} · ${res.length} call${res.length===1?"":"s"}`)}${kpi('Recall (true pass ÷ manual passes)',`${fmtP(W.recall)} vs ${fmtP(O.recall)}`,`low = fails coaches who did the job${d(W.recall,O.recall)}`)}${kpi('Specificity (true fail ÷ manual fails)',`${fmtP(W.spec)} vs ${fmtP(O.spec)}`,`low = passes real mistakes${d(W.spec,O.spec)}`)}</div>
+    <p class="note">Checks where the two audits differ: <b class="ok">${diffs.better}</b> where only the audit with segmentation matches the manual auditor, <b class="bad">${diffs.worse}</b> where only the one without matches, ${diffs.other} where neither matches.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Call</th><th class="num">Agreement with</th><th class="num">Agreement without</th><th class="num">Recall with / without</th><th class="num">Specificity with / without</th><th>Checks that differ (with / without / manual)</th></tr></thead><tbody>${res.map(([k,a])=>{const c=IDX.find(x=>x.key===k),pp=x=>({r:pc1(x.tp,x.tp+x.fn),s:pc1(x.tn,x.tn+x.fp)});const w=pp(a.with),o=pp(a.without);
+      return `<tr><td><b>${esc(c?.id||k)}</b><div class="note">${esc(a.spkVer||'')}${a.reviewed?' · reviewed':''}</div></td><td class="num">${a.with.all}%</td><td class="num">${a.without.all}%</td><td class="num">${fmtP(w.r)} / ${fmtP(o.r)}</td><td class="num">${fmtP(w.s)} / ${fmtP(o.s)}</td><td class="note">${a.diff.map(x=>`<span class="${x.with===x.manual?'ok':x.without===x.manual?'bad':''}">${esc(x.id)}: ${esc(x.with)} / ${esc(x.without)} / ${esc(x.manual)}</span>`).join(' · ')||'none'}</td></tr>`}).join('')}</tbody></table></div>`:''}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='abGo')abRun();else if(b.id==='abStop')AB_STOP=true});
 
 /* ---------- the Speakers panel ---------- */
 async function spkOpen(key){await spkReview(key)}
