@@ -71,7 +71,9 @@ async function runSpeakers(st,prog,ctl){if(!SPK_PROMPT&&!SPK_PROMPT_DEFAULT)thro
   if(R>1)notes.unshift(`Asked ${R} times and took the majority, word by word. All runs agreed on ${agN?Math.round(agW/agN*100):0}% of the words${unsure?`; they disagreed on ${unsure} line${unsure>1?'s':''} (filter: Runs disagreed)`:''}.`);
   st.spk={ver:spkVer()+(R>1?` ×${R}`:''),sig:spkHash(st.transcript),turns,conf,agree:R>1&&agN?{same:agW,n:agN,runs:R}:null,auto:turns.map(t=>t.map(x=>x.code)),notes,edited:{},at:Date.now()};st.spkErr='';return st.spk}
 /* before an audit: label the speakers once if the option is on; a failure is noted and the audit goes on unlabelled */
-async function spkEnsure(st,prog,ctl){if(!SPK_ON||st._noSpk||spkValid(st))return'';
+/* calls sent to the rubric with "Fill without segmenting": the audit reads the unlabelled transcript and works out the speakers itself */
+const SPK_SKIP=new Set();
+async function spkEnsure(st,prog,ctl){if(!SPK_ON||st._noSpk||SPK_SKIP.has(st.id)||spkValid(st))return'';
   try{SPK_BUSY[st.id]=1;prog&&prog('Step 1 of 2: segmenting coach and customer…');await runSpeakers(st,t=>prog&&prog('Step 1 of 2, speakers: '+t),ctl);await saveCall(st);return''}
   catch(e){if(e?.name==='AbortError'||e?.code==='aborted')throw e;st.spkErr=e.message||String(e);return`Speaker pass failed (${st.spkErr}): the rubric was filled from the unlabelled transcript.`}
   finally{delete SPK_BUSY[st.id]}}
@@ -90,7 +92,7 @@ let SPK_LIST=[];/* the calls being reviewed, in upload order */
 const flowCalls=()=>IDX.filter(c=>!c.trimmed&&(c.lines||0)>0).sort((a,b)=>(a.created||0)-(b.created||0));
 function renderFlow(){const el=$('#flowOut');if(!el)return;if(LOADING){el.innerHTML='';return}
   const all=flowCalls(),seg=all.filter(c=>c.spk),rev=seg.filter(c=>c.spk.reviewed),todo=all.filter(c=>!c.spk&&!SPK_BUSY[c.key]),busy=all.filter(c=>SPK_BUSY[c.key]).length;
-  const fillRev=rev.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),fillSeg=seg.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),filled=all.filter(c=>c.stage!=='Uploaded').length;
+  const unseg=all.filter(c=>!c.spk&&c.stage==='Uploaded'&&!SPK_BUSY[c.key]&&!['queued','running'].includes(BSTAT[c.key]?.state));const fillRev=rev.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),fillSeg=seg.filter(c=>c.stage==='Uploaded'&&!['queued','running'].includes(BSTAT[c.key]?.state)),filled=all.filter(c=>c.stage!=='Uploaded').length;
   const ag=seg.filter(c=>c.spk.agree?.n),agT=ag.reduce((o,c)=>({same:o.same+c.spk.agree.same,n:o.n+c.spk.agree.n}),{same:0,n:0}),est=spkEst(agT);
   const flagged=seg.filter(c=>c.spk.agree?.n&&c.spk.agree.same/c.spk.agree.n<0.95).sort((a,b)=>a.spk.agree.same/a.spk.agree.n-b.spk.agree.same/b.spk.agree.n);
   const selfTxt=!seg.length?'Runs after segmenting':ag.length?`The 3 runs agreed on ${Math.round(agT.same/agT.n*100)}% of words · estimated accuracy ${Math.round(est*100)}% · ${flagged.length?`${flagged.length} call${flagged.length>1?'s':''} below 95% agreement`:'no call below 95% agreement'}`:'Segmented with one run: no self-check (set 3 runs in the Speakers panel)';
@@ -99,7 +101,7 @@ function renderFlow(){const el=$('#flowOut');if(!el)return;if(LOADING){el.innerH
     ${step(1,'Upload transcripts',all.length?`${all.length} call${all.length>1?'s':''} uploaded`:'No calls yet',all.length>0,`<button class="btn sm ghost" data-flowup="1" type="button">Add transcripts</button>`)}
     ${step(2,'Segment speakers',busy?`Segmenting ${busy} call${busy>1?'s':''}…`:`${seg.length} of ${all.length} segmented`,all.length&&seg.length===all.length,`<button class="btn sm" id="flowSeg" type="button" ${todo.length&&!busy?'':'disabled'}>Segment ${todo.length?`the ${todo.length} remaining`:'all'}</button>`)}
     ${step(3,'Self-check',selfTxt,seg.length>0&&!busy,`<button class="btn sm ghost" id="flowFlag" type="button" ${flagged.length?'':'disabled'}>Look at flagged lines${flagged.length?` (${flagged.length} call${flagged.length>1?'s':''})`:''}</button><button class="linkb" id="flowRev" type="button" style="margin-left:8px" ${seg.length?'':'disabled'}>or review every call</button>`)}
-    ${step(4,'Fill the rubric',`${filled} of ${all.length} filled`,all.length&&filled===all.length,`<button class="btn sm" id="flowFillAll" type="button" ${fillSeg.length?'':'disabled'}>Fill for all ${fillSeg.length} segmented</button>${fillRev.length&&fillRev.length<fillSeg.length?`<button class="linkb" id="flowFill" type="button" style="margin-left:8px">or only the ${fillRev.length} reviewed</button>`:''}`)}
+    ${step(4,'Fill the rubric',`${filled} of ${all.length} filled`,all.length&&filled===all.length,`<button class="btn sm" id="flowFillAll" type="button" ${fillSeg.length?'':'disabled'}>Fill for all ${fillSeg.length} segmented</button><button class="btn sm ghost" id="flowFillRaw" type="button" style="margin-left:8px" ${unseg.length?'':'disabled'} title="Fill the rubric from the transcript as uploaded, without coach / customer labels: the audit works out who is speaking itself">Fill without segmenting${unseg.length?` (${unseg.length} not segmented)`:''}</button>${fillRev.length&&fillRev.length<fillSeg.length?`<button class="linkb" id="flowFill" type="button" style="margin-left:8px">or only the ${fillRev.length} reviewed</button>`:''}`)}
   </div>${spkAccHtml(rev)}<div class="row" style="margin-top:12px"><button class="btn sm ghost" id="spkListBtn" type="button" ${seg.length?'':'disabled'}>Segmentation list: lines and low-confidence lines per call</button><button class="btn sm ghost" id="spkListCsv" type="button" ${seg.length?'':'disabled'}>Download it as CSV</button></div><div id="spkList">${SPK_LIST_HTML}</div></div>`}
 const f1of=(tp,fp,fn)=>{const P=tp+fp?tp/(tp+fp):null,R=tp+fn?tp/(tp+fn):null;return{P,R,F:P!=null&&R!=null&&P+R?2*P*R/(P+R):null}};
 const pct=v=>v==null?'–':Math.round(v*100)+'%';
@@ -222,6 +224,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.id==='flowFlag'){const f=flowCalls().filter(c=>c.spk?.agree?.n&&c.spk.agree.same/c.spk.agree.n<0.95).sort((a,b)=>a.spk.agree.same/a.spk.agree.n-b.spk.agree.same/b.spk.agree.n);if(f.length){await spkReview(f[0].key);SPK_FILT='low';await renderSpeakers()}}
   else if(b.id==='flowFill'){runBatch(flowCalls().filter(c=>c.spk?.reviewed&&c.stage==='Uploaded').map(c=>c.key))}
   else if(b.id==='flowFillAll'){runBatch(flowCalls().filter(c=>c.spk&&c.stage==='Uploaded').map(c=>c.key))}
+  else if(b.id==='flowFillRaw'){const ks=flowCalls().filter(c=>!c.spk&&c.stage==='Uploaded'&&!SPK_BUSY[c.key]&&!['queued','running'].includes(BSTAT[c.key]?.state)).map(c=>c.key);for(const k of ks)SPK_SKIP.add(k);runBatch(ks)}
   else if(b.dataset.spkf){SPK_FILT=b.dataset.spkf;renderSpeakers()}
   else if(b.id==='spkSel'){spkRun([...SEL].filter(k=>IDX.some(c=>c.key===k)))}
   else if(b.id==='spkReset'){SPK_PROMPT=SPK_PROMPT_DEFAULT;try{localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}renderSpeakers()}});
