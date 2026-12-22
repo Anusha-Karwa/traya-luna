@@ -37,6 +37,16 @@ With an OpenRouter key instead, set `OPENROUTER_API_KEY`. With both set, OpenAI 
 - Calls, rules and reports are saved as JSON files in `data/` (set `TRAYA_DATA_DIR` to move it). `data/` is gitignored because it holds customer data.
 - The Google Sheets features (the Auto QA audits sheet, reading a sheet live, the combined Google Sheet) are hidden. Upload the manual audit as `.xlsx` and use **Download Excel** instead.
 
+## Feedback loop: amendments to the framework
+
+On the feedback review (Manual comparison), each mismatch with the manual auditor gets a proposed fix.
+- **Accept**: the fix becomes a framework amendment for that check. Every new audit reads it written under the check in
+  the framework ("AMENDED CAL-xxx … overrides the lines above where they conflict"). The Google Sheet is not edited.
+- **Reject**: remembered; later proposals for that check are told not to suggest it again.
+- **Not sure**: kept as pending, not applied. Clicking the same button again withdraws the decision.
+Amendments carry over when the framework sheet changes, and apply to any check that still exists. Fill a call again
+to see them take effect. The list is on the review page under "Framework amendments from your feedback".
+
 ## CRM notes (backend sheet)
 
 Put the CRM Excel sheet for the audited calls (one row per call: Convin call ID, coach, store-visit comment, CRM case

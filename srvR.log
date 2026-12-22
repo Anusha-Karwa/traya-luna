@@ -1,0 +1,9 @@
+Model: gpt-5.6-luna via OpenAI · reasoning medium · saving to /tmp/claude-0/s/933660678163/scratchpad/dR
+CRM notes: none (put the CRM Excel sheet in /tmp/claude-0/s/933660678163/scratchpad/dR/crm)
+Dashboard: http://127.0.0.1:8844/
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET /claude-shim.js HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET /api/crm HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET /speaker_prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET /rubric.json HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 16:31:29] "GET /prompt.txt HTTP/1.1" 200 -
