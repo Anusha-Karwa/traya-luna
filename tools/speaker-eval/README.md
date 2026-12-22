@@ -49,3 +49,17 @@ rules and examples, 5 kept back for testing). On hand-labelled stretches of the 
 5 runs each) it scored customer F1 0.82-0.83 (precision 80%, recall 86%), against 0.87 (precision 89%, recall 86%)
 for S-v3.5 on the same stretches. It was made live on request so that segmentation follows those 15 calls;
 S-v3.5 is kept in `S-v3.5.txt`.
+
+### S-15.2 (tried, not adopted)
+
+`S-15.2-tried.txt` adds to S-15.1 a "read for meaning in any language" section (you / I cues in Hindi, Telugu, Kannada,
+Tamil, Marathi), "the question runs to the last choice read out", read-backs with "your / aapka", and short answers at
+the end of a line. Customer F1, majority of 3 runs:
+
+| Set | S-15.1 (live) | S-15.2 | S-v3.5 |
+| --- | --- | --- | --- |
+| 5 held-back calls from the 15-call set | 0.84 | 0.84 | 0.87 (single runs) |
+| English set (5 calls outside the 34) | 0.78 | 0.74 | 0.86 |
+| Hindi set (5 calls outside the 34) | 0.84 | 0.81 | 0.84 |
+
+No gain, so S-15.1 stays live. Single runs vary by about ±0.04, so a smaller change cannot be seen with 3-5 runs.

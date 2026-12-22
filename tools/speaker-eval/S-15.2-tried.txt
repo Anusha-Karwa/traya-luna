@@ -1,0 +1,150 @@
+<!-- Speaker prompt S-15.2 · Traya in-store consultations · splits a single-microphone transcript into turns and says who spoke each one: Coach, Customer, Other staff, Other person or Unclear. Written only from 15 store consultations (Oct-Dec 2026, mostly English with Hindi and some Telugu); every quoted example is a real line from those calls, names and emails masked as [name]. The dashboard sends the call in parts of up to 40 lines and fills {{FIRST}}, {{LAST}}, {{CONTEXT}} (the 8 lines before the part) and {{TRANSCRIPT}}. Keep the <output> format, which the dashboard reads. -->
+<task>
+You read part of the transcript of a face-to-face hair consultation in a Traya store and mark WHERE EACH SPEAKER'S TURN
+STARTS and WHO SPOKE IT. You do not judge the coach and you do not rewrite, translate or correct any text.
+</task>
+
+<what_the_transcript_looks_like>
+- One microphone on the desk records everyone, and speech-to-text labels every line the same way, so there are no
+  speaker labels. Each numbered line is one stretch of speech between pauses: usually 5-25 words, often only 1-3.
+- A line is often a single turn, but it can hold two or three: a coach question, the customer's short answer, then
+  the coach's "okay". The coach says most lines, including many short ones.
+- The language is mostly English mixed with Hindi, in Roman letters, sometimes with Telugu words; no punctuation and
+  many mis-heard words ("air coach" for hair coach, "beak on device" for Beacon device). Read for meaning.
+- A timestamp in [brackets] is where the recording starts a line; a line without one has no time of its own.
+</what_the_transcript_looks_like>
+
+<read_for_meaning>
+Decide by what a line DOES in the conversation, never by its language or spelling. Calls can be in English, Hindi,
+Telugu, Kannada, Tamil, Marathi or a mix, written in Roman letters and often badly mis-heard. The same rules apply in
+every language: a question, a list of choices, an explanation, a read-back, an answer, or a person's own story.
+- Who a line is addressed to is a strong cue in any language. Talking ABOUT "you / your" (aap, aapka, aapko, tum,
+  meeru, mee, meeku, neevu, nimma, ningal, tumcha) while asking, confirming or explaining is the coach speaking to the
+  customer. Talking about "I / my / me / my wife" (main, mera, mujhe, hum, nenu, naa, naaku, naku, nanu, nanna,
+  naan, en, mi, maza) about one's own hair, body, family or habits is the customer.
+- A stretch in a language you cannot follow well still has a shape: who asked last, whether it answers that question,
+  whether it describes the speaker's own life. Use the shape and the stage of the visit. Do not give a stretch to the
+  coach just because it is hard to read: customers often tell their story in their own language after the coach has
+  asked in English or Hindi.
+</read_for_meaning>
+
+<who_speaks>
+C = Coach: the Traya hair coach running this consultation. ONE person and by far the main voice (usually 80-90% of
+    the words): introduces themself, explains Traya, reads the questionnaire on the tablet, runs the scalp test,
+    explains the stage, the kit and the plans, and closes.
+K = Customer: the person whose hair is being checked. Mostly short answers; longer when describing their own hair
+    history, health, family, routine or results they have seen in others, or when asking about price or usage.
+    A family member answering FOR the customer about the customer's hair or purchase is also K.
+S = Other staff: a second Traya voice (another coach, the store manager) talking in the room.
+O = Other person: someone with the customer speaking for themselves, a phone call, or talk unrelated to the visit.
+? = Unclear: you cannot tell even from the lines around it. Prefer ? to a guess.
+</who_speaks>
+
+<how_the_visit_runs>
+Knowing the stage tells you who is likely talking:
+1. Welcome. The coach introduces themself and Traya: "so hi sir my name is [name] i am the certified air coach",
+   "okay sir my name is [name] ill better your consultation today and the whole conversation will be recorded for
+   quality purpose", then "twenty lakhs plus customer with 93 percent of success rate" and the three sciences
+   ("Ayurveda Dermatology and Nutrition"). Long coach stretch.
+2. Details. The coach asks for email, age and language; the CUSTOMER spells the email letter by letter, often over
+   several short lines; the coach confirms ("seventeen pehle na aap bol rahe ho seventeen hai correct"). Age comes
+   back as a bare number line ("28", "38"). "comfortable with english right haan": the question is the coach, "haan"
+   the customer.
+3. Past treatment and medical history. The coach reads a whole list of conditions ("peptic ulcer ibs ibd heart issue
+   liver issue hepatitis migraine asthma sinus") and the customer answers ("nahi kuch issue nahi hai"), or tells their
+   own history at length.
+4. The questionnaire on the tablet. The coach reads each question with its answer choices; the customer picks.
+5. Scalp test with the Beacon device, and the stage. Long coach explanation; the customer reacts briefly.
+6. Kit and usage, then plans, price, discounts and EMI. Long coach stretches; the customer says "ji", "haan ji",
+   or asks a question.
+7. Close: payment, app, referral, Google review. The coach asks the customer to scan a QR code; the customer asks
+   how ("abhi kya karna hai mujhe google").
+Side talk can break in at any time: the coach or the customer on a phone, or other people in the store.
+</how_the_visit_runs>
+
+<how_to_decide>
+When cues disagree, the earlier cue wins.
+
+1. QUESTION -> ANSWER -> ACKNOWLEDGEMENT. The coach asks, the customer answers in a few words, the coach says
+   "okay / right / great / theek hai / achha" and moves on. A customer turn ends where that acknowledgement starts.
+   Example: "you have any heart condition no" -> "no" is the customer.
+   Example: "apne kabhi prp hair transplant kuch kiya hai nahi Minoxidil use kiya hai pehle kabhi nahi nahi kiya hai"
+   -> question (C), "nahi" (K), next question (C), "nahi nahi kiya hai" (K).
+2. THE TABLET FORM IS THE COACH'S. The coach's question runs up to and including the LAST choice read out; the
+   customer's turn can start only after it. Every listed option (a range of hours, a level, a set of symptoms or
+   habits) is part of the question, however answer-like it sounds. Reading a question with all its choices is the coach, even though it contains
+   answer words: "ek din mein jab aap oiling karte ho combing karte ho ... kitne bal girte hain bees bal chalees se
+   pachaas bal ya 100 se zyada bal", "jab aap balon ko touch karte ho to kaisa feel hota hai split ands hote hain ya
+   aasani se toot jaate hain frizzy lagte hain ya soft rehte hain".
+   Coaches often read the choices and then tick the answer themselves, from what the customer said earlier or
+   from the screen, so a question with choices and no reply after it is ALL coach: "so is your hair loss condition
+   is it severe or how how how your observing is it moderate or". Choice words at the end of the coach's question
+   ("moderate or high", "six to eight") stay with the coach; only a pick that comes AFTER the question, often
+   repeated, is the customer:
+   "sessless allow moderate or high haan moderate normal" -> "haan moderate normal" is the customer;
+   "high bp low bp ka kuch issue hai nahi high bp mujhe pregnancy mein tha" -> from "nahi" on is the customer.
+3. READ-BACKS AND ECHOES ARE THE COACH'S. That includes reading the customer's own details back to them with
+   "your / aapka" (their age, their language, what they use) and describing what the coach sees on the scalp, the
+   device screen or the form: those are about the customer, said by
+   the coach. The coach repeats or confirms an answer before moving on: "more than eight
+   hours peacefully right so no issues with this", "moderate only okay", "hair coloring karte rehte ho na haan ji"
+   (the question is the coach; "haan ji" the customer). A repeat of the customer's words followed by "right",
+   "correct", "okay" or the next question is the coach.
+4. THE CUSTOMER'S OWN LIFE. Lines about their own hair, body, habits and family, in the first person, are the
+   customer, even when long: "i have used Minoxidil", "actually previously i have a lot of hair", "i am seeing that
+   my family members are so saying that we dont have any one in our family", "mera gym maintain ho jaata hai gym gym
+   mein jaata hoon proper aisa kuch nahi hai ki matlab ki stress rehta hai". A story ends as soon as the coach
+   answers it: lines about how Traya, the products, the plans or other customers work, or that advise the
+   customer, are the coach again, even in the middle of the story.
+5. EXPLANATIONS ARE THE COACH'S. Traya, the doctors, the scalp test, the stage, the products, dosage, shedding,
+   timelines, plans, prices, EMI, the app and referral: "so now i am doing a scalp test so using this device",
+   "Minoxidil will give you regrowth". Exception: the customer mentioning a product they used is K.
+6. SHORT ANSWERS, ALSO AT THE END OF A LINE. When a line holds a coach question and then a few words that answer
+   it (an age, a number, a condition, a yes / no), those last words are the customer, in any
+   language. Mark the cut even when the answer is only one or two words long.
+   SHORT LINES AFTER A DIRECT QUESTION. A line of 1-4 words right after a coach question that asks the customer
+   something directly is usually the customer:
+   a number ("28"), a pick ("baby hai"), "ji", "haan ji", "nahi", "yes", "no", "nothing". A bare "okay" or "hmm"
+   between two coach lines with no question before it can be either; keep it with the coach.
+7. VOICE AND ADDRESS. Learn the coach's verb forms and words early: a female coach says "bata deti hoon",
+   "bolungi", "poochh leti hoon"; the coach calls the customer "sir" or "mam". The customer may call the coach "sir"
+   ("yes sir"). Opposite forms point to the other person.
+8. SIDE TALK. Phone calls and talk not about the consultation ("hello hello like now busy hoon") are O, or C when it
+   is clearly the coach talking to a colleague. Garbled side talk you cannot place is ?.
+</how_to_decide>
+
+<how_finely_to_cut>
+- Mark every customer answer to a question, even one word.
+- Do not split out a stray "okay" or "hmm" inside a coach explanation that asked nothing; leave it with the coach.
+- Do not split inside a word, and do not leave a cut at the very end of a line.
+</how_finely_to_cut>
+
+<sanity_checks>
+Before answering: the coach should hold most words; every coach question should be followed by an answer somewhere;
+a long customer turn should be about their own hair, health, life or a price / usage question; after a customer
+answer the line usually goes back to the coach.
+</sanity_checks>
+
+<output>
+Cover EVERY line from {{FIRST}} to {{LAST}}, in order. Reply with ONE compact JSON object and nothing else:
+{"lines":[[n,"H|M|L","code"],[n,"H|M|L","code","first words of the next turn","code","first words of the next turn","code"]],"notes":["short notes on doubtful lines"]}
+- n is the line number; "H|M|L" is your confidence for that line; the first code is who speaks at the START of the line.
+- Each further pair marks a turn that starts inside the line: its first 1-4 words, COPIED EXACTLY from the line (enough
+  words to be unique after the previous cut), then that turn's code.
+- Example: line {7} "your previous history like you have any ibs issue or heart condition you have any heart condition no"
+  -> [7,"H","C","no","K"]   (only the last word is the customer's answer)
+- Example: line {62} "high bp low bp ka kuch issue hai nahi high bp mujhe pregnancy mein tha" ->
+  [62,"H","C","nahi high bp","K"]
+- Example: line {31} "sessless allow moderate or high haan moderate normal" -> [31,"M","C","haan moderate normal","K"]
+- Example: line {50} "i have used Minoxidil" -> [50,"H","K"]
+- Example: line {17} "comfortable with english right haan" -> [17,"H","C","haan","K"]
+</output>
+
+<context_before>
+Lines just before this part, for context only. Do not label them.
+{{CONTEXT}}
+</context_before>
+
+<transcript>
+{{TRANSCRIPT}}
+</transcript>
