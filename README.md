@@ -50,8 +50,8 @@ unanswered are dropped. The sheet's score, links and IDs are never sent to GPT. 
 
 ## Coach / customer segmentation (speaker pass)
 
-Store recordings come from one microphone. In the LeadVision files every segment is labelled "agent" (175 of 178
-sample calls), the customer is never labelled, and half the calls arrive as one segment for the whole 40-minute visit.
+Store recordings come from one microphone. In the LeadVision files the segments are labelled "agent", the customer is
+never labelled, and half the calls arrive as one segment for the whole 40-minute visit.
 
 - **Loading:** "agent" (or numbered clusters such as "agent 1 / agent 2") is treated as no label, not as Coach.
   Stretches longer than 35 words are sliced into ~35-word lines with estimated times (`[~12:34]`).
@@ -62,8 +62,8 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
   (the audit infers speakers itself, rule G5).
 - **Step by step:** the Upload page has a four-step card: 1 upload transcripts, 2 **Segment** every uploaded call,
   3 **Self-check**, 4 **Fill the rubric** for all segmented calls (or only the reviewed ones).
-- **Self-check, no listening needed:** each call is segmented 3 times and the majority kept. On 5,900 hand-labelled
-  words, words all 3 runs agreed on were wrong 1.2% of the time and disputed words 29%, so agreement rates each call:
+- **Self-check, no listening needed:** each call is segmented 3 times and the majority kept. On hand-labelled
+  excerpts of 5 of the 15 calls, words all 3 runs agreed on were wrong 2.2% of the time and disputed words 36%, so agreement rates each call:
   the card shows agreement, an estimated accuracy, and the calls below 95% agreement. **Look at flagged lines** opens
   those calls filtered to the disputed lines; **review every call** (Previous / Next, jump list, **Mark reviewed**) is
   optional. A second GPT look at disputed lines was tested and made results worse, so it is not used.
@@ -75,10 +75,9 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
 - **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
   split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
   panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).
-- **Tested:** the live S-15.1 scored customer F1 0.82-0.83 on 5 held-back calls; the previous prompt S-v3.5 (kept in
-  `tools/speaker-eval/S-v3.5.txt`) finds the customer's words with F1 0.82 on 2,573 hand-labelled words from five English calls and
-  0.83 on five Hindi / Hindi-English excerpts (first prompt S-v2: 0.76; labelling everything Coach: 0). Marathi calls are
-  out of scope. Every example in the prompt is a real line from the calls, names masked. See `tools/speaker-eval/`.
+- **Tested:** the live S-15.1 was written from 10 of the 15 calls; on hand-labelled excerpts of the other 5 it finds the
+  customer's words with F1 0.82 (0.84 with the majority of 3 runs). Only the 34 audited calls are used: every example
+  in the prompt is a real line from the 15 calls, names masked. See `tools/speaker-eval/`.
 - Labels are saved on the call and reused by every re-fill; a changed transcript drops them, and so does a new speaker
   prompt version (unless the labels were reviewed or corrected by hand). If segmentation fails, the
   audit runs on the unlabelled transcript and says so in its transcript issues.

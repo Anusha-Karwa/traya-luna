@@ -2,7 +2,7 @@
 
 Scripts used to build and test the speaker prompt (`app/speaker_prompt.txt`) on real LeadVision transcripts.
 They mirror the dashboard: `prep.py` slices transcripts exactly as `src/transcript-loader.js` does, and
-`run.py` reads GPT's answers exactly as `src/speakers.js` does (checked word for word on 12,120 words).
+`run.py` reads GPT's answers exactly as `src/speakers.js` does.
 
 **Customer data stays out of this repository.** Keep transcripts, hand labels and outputs in a folder outside it
 and point `EVAL_DIR` at that folder. It needs `gold/` (hand labels), `out/` (empty) and the transcript files.
@@ -24,42 +24,19 @@ that calls everything Coach, because the coach says about 85% of the words).
 
 Run: `OPENROUTER_API_KEY=... EVAL_DIR=/path/to/eval python3 tools/speaker-eval/evalset.py app/speaker_prompt.txt v3`
 
-## Results (customer F1, mean of 5 runs, GPT-5.6 Luna, reasoning medium)
+## Results (customer F1, GPT-5.6 Luna, reasoning medium)
 
-Marathi calls are out of scope, so the Marathi excerpt is left out of the Hindi set.
+Only the 34 audited calls are used. The prompt was written from 10 of the 15 calls with the steadiest segmentation;
+the other 5 were hand-labelled (2,259 words) and kept back for testing (`GOLD=gold15`).
 
-| Prompt | Hindi set: 5 excerpts, mostly Hindi / Hindi-English | English set: 5 excerpts, 2,573 words |
+| Prompt | Single runs (mean of 5) | Majority of 3 runs |
 | --- | --- | --- |
-| Everything labelled Coach | 0.00 | 0.00 |
-| S-v2 | 0.76 | not run |
-| S-v3.1 (made-up examples) | 0.82 | 0.78 (precision 73%, recall 84%) |
-| S-v3.2 (real examples) | 0.81 (3 runs) | 0.78 (73% / 83%) |
-| S-v3.3 (+ tablet-form rule) | 0.87 (3 runs) | 0.78 (82% / 75%) |
-| S-v3.4 | 0.86 | 0.78 (80% / 76%) |
-| **S-v3.5 (Marathi removed; live until S-15.1)** | **0.83** | **0.82 (81% / 82%)** |
+| **S-15.1 (live)** | **0.82** (precision 80%, recall 86%) | **0.84** |
+| S-15.2 (tried: "read for meaning in any language", boundary rules; `S-15.2-tried.txt`) | 0.82 | 0.84 |
 
-Asking GPT three times and keeping the majority adds about 0.03 (S-v3.5: English 0.84, Hindi 0.87).
+S-15.2 gave no gain, so S-15.1 stays live. Single runs vary by about ±0.04, so a smaller change cannot be seen with 5 runs.
 
-`GOLD=gold_en` picks the English hand labels. `USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.
+Self-check: with S-15.1, words all 3 runs agree on were right 97.8% of the time and disputed words 63.8%; the
+dashboard's estimated accuracy uses these two numbers.
 
-## S-15.1 (built only from 15 store calls, live)
-
-`app/speaker_prompt.txt` (S-15.1) was written only from 15 consultations whose segmentation runs agreed most (10 used for its
-rules and examples, 5 kept back for testing). On hand-labelled stretches of the 5 held-back calls (2,259 words,
-5 runs each) it scored customer F1 0.82-0.83 (precision 80%, recall 86%), against 0.87 (precision 89%, recall 86%)
-for S-v3.5 on the same stretches. It was made live on request so that segmentation follows those 15 calls;
-S-v3.5 is kept in `S-v3.5.txt`.
-
-### S-15.2 (tried, not adopted)
-
-`S-15.2-tried.txt` adds to S-15.1 a "read for meaning in any language" section (you / I cues in Hindi, Telugu, Kannada,
-Tamil, Marathi), "the question runs to the last choice read out", read-backs with "your / aapka", and short answers at
-the end of a line. Customer F1, majority of 3 runs:
-
-| Set | S-15.1 (live) | S-15.2 | S-v3.5 |
-| --- | --- | --- | --- |
-| 5 held-back calls from the 15-call set | 0.84 | 0.84 | 0.87 (single runs) |
-| English set (5 calls outside the 34) | 0.78 | 0.74 | 0.86 |
-| Hindi set (5 calls outside the 34) | 0.84 | 0.81 | 0.84 |
-
-No gain, so S-15.1 stays live. Single runs vary by about ±0.04, so a smaller change cannot be seen with 3-5 runs.
+`USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.

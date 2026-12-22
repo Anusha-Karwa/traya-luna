@@ -81,8 +81,8 @@ function spkSum(st){if(!spkValid(st))return null;const L=tLines(st.transcript),T
   const a={n:0,same:0,tp:0,fp:0,fn:0},A=st.spk.auto;
   if(Array.isArray(A))L.forEach((x,k)=>{for(const pc of spkPieces(x.text,T[k])){const c=pc.text.split(/\s+/).length,g=A[k]?.[pc.i]??pc.code,r=pc.code;a.n+=c;if(g===r)a.same+=c;if(g==='K'&&r==='K')a.tp+=c;else if(g==='K')a.fp+=c;else if(r==='K')a.fn+=c}});
   return{w,n,all,edited:Object.keys(st.spk.edited||{}).length,ver:st.spk.ver,reviewed:st.spk.reviewed||0,acc:a,agree:st.spk.agree||null,flag:(st.spk.conf||[]).filter(c=>c==='L').length}}
-/* measured on 5,900 hand-labelled words: words all 3 runs agree on were wrong 1.2% of the time, disputed words 29% */
-const spkEst=g=>g&&g.n?(g.same*0.988+(g.n-g.same)*0.706)/g.n:null;
+/* measured on the hand-labelled excerpts of 5 of the 15 calls (S-15.1, majority of 3 runs): words all 3 runs agree on were wrong 2.2% of the time, disputed words 36% */
+const spkEst=g=>g&&g.n?(g.same*0.978+(g.n-g.same)*0.638)/g.n:null;
 const spkSumTxt=s=>s&&s.w?(s.agree?`self-check ${Math.round(s.agree.same/s.agree.n*100)}% agreed · `:'')+SPK_CODES.filter(c=>s.w[c]).map(c=>`${SPK[c]} ${Math.round(s.w[c]/s.all*100)}%`).join(' · ')+' of words'+(s.n.K?` · ${s.n.K} customer turns`:' · no customer turns')+(s.edited?` · ${s.edited} corrected`:''):'';
 
 /* ---------- the guided flow: 1 upload, 2 segment, 3 review one by one, 4 fill the rubric ---------- */
