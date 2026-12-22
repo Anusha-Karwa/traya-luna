@@ -365,7 +365,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     if not os.environ.get(KEY_VAR):
         print("Warning: neither OPENAI_API_KEY nor OPENROUTER_API_KEY is set, so audits will fail.")
-    added = seed_calibration_rules()
+    added = 0  # calibration rules are not used: the audit follows the framework, the CRM notes and the scoring guide only
     if added:
         print(f"Added {added} calibration rules from calibration/calibration_rules.json")
     refresh_framework(force=True)
