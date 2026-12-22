@@ -123,7 +123,7 @@ function build(mode,tail,st=S){const v=varsFor(mode,st);
 function varChips(){const el=$('#pVars');if(!el)return;const v=varsFor('AUDIT');const keys=[...new Set([...PROMPT.matchAll(/\{\{([A-Z0-9_]+)\}\}/g)].map(m=>m[1]))];
   const app=new Set(['MODE','PROMPT_VERSION','TRANSCRIPT','MANUAL_AUDIT','CALIBRATION_RULES','AUDIT_DATE','EDGE_CASES']);const user=keys.filter(k=>!app.has(k));const filled=user.filter(k=>v[k]&&v[k]!=='UNKNOWN');
   el.innerHTML=`<p class="note">The transcript and calibration rules are inserted automatically. ${filled.length} of ${user.length} CRM variables are filled; the rest go in as UNKNOWN, which tells the audit to work them out from the transcript.</p><details style="margin-top:6px"><summary class="note" style="cursor:pointer">Show variables</summary><div class="chips" style="margin-top:6px">${user.map(k=>`<span class="tag ${filled.includes(k)?'on':''}" data-tip="${esc(filled.includes(k)?String(v[k]).slice(0,120):'UNKNOWN')}">{{${esc(k)}}}</span>`).join('')}</div></details>`;
-  $('#pState').textContent=edited()?`Edited: runs are labelled ${verLabel()}.`:`Unedited ${VERSION} prompt.`;$('#pReset').disabled=!edited()}
+  const ps=$('#pState'),pr=$('#pReset');if(ps)ps.textContent=edited()?`Edited: runs are labelled ${verLabel()}.`:`Unedited ${VERSION} prompt.`;if(pr)pr.disabled=!edited()}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 const elapsed=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?`${s}s`:`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`};
 async function ask(input,prog,ctl,extra){
