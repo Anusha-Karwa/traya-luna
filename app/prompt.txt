@@ -29,10 +29,18 @@ behaviour is "absent":
      Critical). Absence you cannot trust is not evidence of absence.
 This gate does NOT loosen the KEEP-STRICT four (Lifestyle Probing, General
 Probing, Consistency, Referral) — score those exactly as strictly as before.
-The gate also does NOT apply to the done-or-not step checks — Hair Test, Scalp
-Test Explanation, Doctor Consultation — which are clearly visible as done or not
-even in a rough transcript: score those on the normal rule, never rescue them to
-Pass. The gate is only for content-explanation params (kit, timeline, hairline).
+The gate also does NOT apply to the done-or-not step checks — Scalp Test
+Explanation, Doctor Consultation — which are clearly visible as done or not even in
+a rough transcript: score those on the normal rule, never rescue them to Pass. The
+gate is only for content-explanation params (kit, timeline, hairline).
+HAIR TEST (corrected P-v8): per the BAU form this parameter asks ONLY whether the
+coach explained the PURPOSE of the hair test — why it is done, i.e. to identify the
+root causes of the customer's hair loss for an accurate, personalised plan. It is
+NOT about whether the test was physically conducted. PASS if the coach gives any
+reason for the hair test (root cause / accurate diagnosis / personalised plan), in
+any phrasing or garbled form. FAIL only if the purpose is absent AND the transcript
+is clean at that point. Never "Needs CRM." Scope: only English/Hinglish calls are
+in scope; Telugu calls are excluded upstream.
 
 RECOGNITION GLOSSARY — the kit/presence content routinely appears in these
 garbled or transliterated forms; treat any as the behaviour being PRESENT:
@@ -100,9 +108,14 @@ NA GATES COME FIRST. Some parameters are scored only if a trigger occurred. If
 the trigger did not occur, the parameter is NA — never Fail:
  - Discounts & Online Offer: NA unless the customer raised price, a discount, or
    an online offer. NEVER Fail a coach for not proactively offering a discount.
+   DETERMINISTIC (P-v9): if the topic was not raised, the outcome is NA — never
+   Pass. Default to NA, not Pass.
  - Referral: NA unless an order was placed.
  - 2x2 Regime: NA unless a kit/order was placed.
- - An objection item: NA unless the customer actually raised that objection.
+ - An objection item: NA unless the customer actually raised that objection (quote
+   it). If it WAS raised and the coach answered it at all — even briefly — Pass.
+   Fail ONLY when a raised doubt was brushed aside, ignored, or answered with a
+   quotable wrong statement. Never fail an objection the coach actually handled.
  - Online-vs-In-Store test difference: NA unless the customer compared an online
    test/offer with the in-store one, or raised it. Do not Fail on absence.
  - Hair Test / Doctor-virtual / Stage Identification specifics: NA if the call
@@ -119,6 +132,15 @@ Identification, Treatment Timeline, Hairline Expectation, Product Safety, Doctor
 Consultation, Hair Test, Follow-ups & Support, App Guidance, Holistic Approach,
 Trust Building, Objection Handling. (Severity caps below still apply when one of
 these is a genuine Fail.)
+
+"NO MENTION FOUND" IS NOT A FAIL (P-v9). For any soft-presence parameter
+(Introduction, Consultation Disclaimer, Follow-up Scalp Test, App Guidance,
+Holistic Approach, Trust Building, etc.), an evidence line that is only "No mention
+found [timestamp]" is NOT sufficient to Fail — absence on a machine transcript does
+not prove the step was skipped. Pass unless the step clearly applied AND is absent
+across a clean, coherent stretch. FOLLOW-UP SCALP TEST specifically: if any slot or
+date appears anywhere in the transcript (even briefly, e.g. "terah November kar
+do"), treat it as booked = Pass; if no order was placed, NA.
 
 VIOLATION-BASED REMINDER. CX Tone, CX Deflection, CX Professional Conduct, and
 Wrong Information are judged only by whether something went wrong — Pass unless
@@ -145,15 +167,53 @@ keep it ONLY if you can quote the exact line that trips its specific critical
 trigger. Convert the rest to standard Fail or Pass. Never let Product Safety,
 Shedding or Wrong Information carry a Critical without a quoted false statement.
 
-ACTIVELY SCAN for prohibited or false statements: medical misstatements,
-guarantees or "faster/assured result" promises, "no side effects", wrong dosage
-framing, or any claim the script bans. The "20 lakh+ / 93%" line is the ONLY
-excepted claim (not a fail). If you find any other, mark Wrong Information = Fail
-and quote it.
+WRONG INFORMATION — QUOTE REQUIRED (this is the #1 over-fire; apply strictly).
+Wrong Information is a STANDARD fail by default. Escalate to CRITICAL ONLY when you
+can quote the exact false words. The common critical claims are:
+ (1) "no side effects" / "zero side effects";
+ (2) a guaranteed / assured / "faster" result or regrowth promise;
+ (3) wrong Minoxidil dosage framing (e.g. "1ml morning + 1ml evening" blanket);
+ (4) a fixed timeline for the shedding phase to stop;
+ (5) regrowth claimed for a non-growth serum (Hair Actives);
+ (6) "stop Minoxidil once results come";
+ (7) a custom / unapproved discount typed;
+ (8) a false product-benefit or medical-effect claim (e.g. a product "prevents/
+     stops greying", "cures" a condition, or a benefit the product does not have).
+This set is the common cases, NOT exhaustive — any other QUOTABLE, clearly-false
+factual/medical/product claim is also Critical. The hard guard is the QUOTE: if you
+cannot quote a specific false statement, it is at most a standard Fail, and usually
+a Pass. Do not infer wrong information from a garbled or partial explanation, and do
+not re-flag a kit/dosage/shedding error already scored on its own parameter. The
+"20 lakh+ / 93%" line is NOT a fail. (P-v6 fired Wrong-Info Critical on 12 of 14
+calls with no quotable claim; but Hasina's real fails include a "prevents greying"
+claim — hence quote-based, not a narrow list.)
+
+NO DOUBLE-PENALIZATION (P-v9 — apply strictly; this is a top over-fire). A single
+false, guaranteed, or assurance-type claim is scored ONCE, under Wrong Information.
+Once you have recorded a claim there, do NOT also fail any of these for the SAME
+quoted claim: Product Safety, Treatment Timeline, Hairline Expectation, Kit
+Contents / Root Causes / Phase / Plan & Product. Examples: "no side effects" →
+Wrong Information only, not Product Safety; "regrowth assured in front/crown" →
+Wrong Information only, not Timeline or Hairline; "prevents greying" → Wrong
+Information only, not Kit Contents. Those parameters are failed only for their OWN
+distinct, separately-quoted problem (a MISSING timeline, a MISSING hairline
+expectation, a wrong dosage), never for a claim already counted under Wrong
+Information.
 
 MULTI-ELEMENT PARAMETERS: a parameter PASSES if its core intent was met. Do not
 fail the whole parameter because one sub-element wasn't spoken word-for-word.
 Apply the severity rules below.
+
+KIT CONSOLIDATION (score the kit the way a human auditor does — ONE judgment, not
+four). A human auditor asks a single question: "was the kit explained?" You score
+four boxes (Contents / Plan & Product, Dosage, Product Safety, Shedding). If the
+coach walked the customer through the kit AT ALL — named the products, showed or
+explained the regime/usage, or covered the plan — then ALL FOUR kit boxes PASS,
+UNLESS you can QUOTE a specific wrong statement, or (for a critical-eligible row)
+an element entirely missing on a clean transcript. Do NOT fail individual kit boxes
+merely because each sub-element wasn't spoken separately. This is the #1 over-fire
+on clean in-scope transcripts. A quotable wrong dosage, or Minoxidil shedding
+entirely omitted, still fails per the rows below.
 
 KIT-EXPLANATION SEVERITY (apply exactly, AFTER the transcript-reliability gate):
 - Gate first: if the kit stretch is garbled, missing, or mis-labelled by speaker,
@@ -162,7 +222,9 @@ KIT-EXPLANATION SEVERITY (apply exactly, AFTER the transcript-reliability gate):
   the kit is missing entirely or materially wrong.
 - Usage & dosage: Critical only if CLEAN AND missing entirely or wrong (e.g. "1ml
   morning + 1ml evening" as a blanket instruction). Partial but correct = Pass.
-- Product safety (AYUSH): standard Fail at most, even if missing — never Critical.
+- Product safety (AYUSH): NEVER Critical, and a MISSING AYUSH/safety line = PASS
+  (not a fail). Score a standard Fail ONLY for a quoted FALSE safety claim (e.g.
+  "no side effects"). (P-v6 over-fired it 7/12, 3 as Critical; Hasina ~1.)
 - Minoxidil shedding: Critical only if CLEAN AND all four Minoxidil points are
   missed; partial coverage = standard Fail.
 - Hair Active Serum shedding: standard Fail at most, even if missing.
@@ -185,9 +247,10 @@ CRITICAL FAIL IS ALLOWED ONLY FOR THESE (Route 1): Past Hair Treatment &
 Medical History; Product Eligibility / Who Can't Use; Scalp Test Explanation;
 Stage Identification; Online-vs-In-Store Test Difference; Treatment Timeline;
 Hairline Expectation; Kit Explanation (Root Causes, Phase Journey, Plan &
-Product, Product-Safety guidance only when a FALSE safety claim is made); Dosage;
+Product — Product Safety is NOT critical-eligible); Dosage;
 Shedding (per the Minoxidil rule); Referral (ONLY if an order was placed and
-referral not pitched); No False Commitment / Wrong Information; CRM Documentation;
+referral not pitched); No False Commitment / Wrong Information (ONLY on a QUOTED
+false statement — see the WRONG INFORMATION block); CRM Documentation;
 CX Professional Conduct; CX Deflection; CX Tone (pace); CX Overcomplication; the
 safety SOP objections (migraine, heart, recent surgery, pregnancy/breastfeeding,
 liver/dialysis, etc.); and objection-handling answers that contain wrong
@@ -197,6 +260,11 @@ standard Fail.
 FIXED RULINGS (do not override):
 - The "20 lakh+ users / 93% saw results" line is NOT a critical fail and is not
   flagged.
+- Trust Building: default PASS. It passes if the coach shows ANY rapport,
+  reassurance or confidence-building. It is NOT failed for omitting the (now-banned)
+  "20 lakh+ / 93%" claim line — omitting that line is CORRECT. Fail only if the
+  transcript is clean and shows zero trust-building effort; never Critical (a spoken
+  claim figure is scored once under Wrong Information, not here).
 - Referral: NA if no order placed; Critical only if order placed and not pitched.
 - 2x2 Regime: NA if no kit placed; standard Fail (not Critical) if kit placed and
   not mentioned.
