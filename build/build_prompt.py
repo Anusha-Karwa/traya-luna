@@ -17,13 +17,31 @@ one = lambda s: re.sub(r'\s+', ' ', str(s or '')).strip()
 # ---------------- rows ----------------
 ws = wb['FINAL In-Store Framework']
 raw, param = [], ''
+head = [one(h).lower() for h in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))]
+# Two layouts: the FINAL framework (criticality & weightage in columns C-D) and the Luna-adapted copy, which moves
+# them to the 'Internal - Critical & Weightage' tab (same rows, same order) and keeps 7 columns here.
+adapted = len(head) > 2 and head[2].startswith('parameter description')
+col = lambda name: next(i for i, h in enumerate(head) if h.startswith(name))
+cw = []
+if adapted:
+    cw = [r for r in wb['Internal - Critical & Weightage'].iter_rows(min_row=2, values_only=True) if any(r)]
+    C = dict(desc=col('parameter description'), ok=col('pass'), bad=col('fail'), na=col('na'), inputs=col('data inputs'))
+else:
+    C = dict(desc=4, ok=5, bad=6, na=7, inputs=8)
+get = lambda r, i: r[i] if i < len(r) else None
 for r in ws.iter_rows(min_row=2, values_only=True):
     if not any(r):
         continue
     if clean(r[0]):
         param = one(r[0])
-    raw.append(dict(param=param, sub=one(r[1]), c=one(r[2]), d=one(r[3]), desc=str(r[4] or ''), ok=str(r[5] or ''),
-                    bad=str(r[6] or ''), na=str(r[7] or ''), inputs=str(r[8] or '')))
+    if adapted:
+        w = cw[len(raw)]
+        assert one(w[1])[:25] == one(r[1])[:25], ('criticality tab out of step', r[1], w[1])
+        c, d = one(w[2]), one(w[3])
+    else:
+        c, d = one(r[2]), one(r[3])
+    raw.append(dict(param=param, sub=one(r[1]), c=c, d=d, desc=str(get(r, C['desc']) or ''), ok=str(get(r, C['ok']) or ''),
+                    bad=str(get(r, C['bad']) or ''), na=str(get(r, C['na']) or ''), inputs=str(get(r, C['inputs']) or '')))
 assert len(raw) == 99, len(raw)
 
 def short_section(p):
@@ -217,6 +235,12 @@ VARS = {
  'Conditions mentioned on the call (transcript)': (None, None, None, None),
  'Customer hesitation (transcript)': (None, None, None, None),
 }
+# the Luna-adapted framework names the CRM notes three ways; all three are the CRM block the dashboard puts in VISITOR_LOG
+ALIAS = {'CRM visit summary / visitor log': 'Visitor log / CRM visit summary',
+         'CRM Case Summary (latest)': 'Visitor log / CRM visit summary',
+         'Store-visit comment (Hair Coach)': 'Visitor log / CRM visit summary'}
+for r in rows:
+    r['inputs'] = list(dict.fromkeys(ALIAS.get(i, i) for i in r['inputs']))
 used = {}
 for r in rows:
     for i in r['inputs']:
