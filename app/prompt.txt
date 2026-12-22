@@ -289,6 +289,7 @@ Store contact details: {{STORE_CONTACT}}   <!-- used in 7.1 -->
 </manual_audit>
 
 <rulings_14_dec>
+DECIDED 22 DEC (overrides R4 and the rows): on the "20 lakh+ / 93%" trust line the scoring guide wins. That line is not a fail on any row (Trust Building, No False Commitment / Wrong Information or any other), whatever ruling R4 or a row's FAIL line says. Other claim figures (12 lakh, 90%, money-back...) are judged as the framework says.
 R1. Source of truth: Where the revised BAU forms and the framework/script disagree on criticality or weightage, the BAU form wins. Weightages imported so the tool emits the same score. (lands on: Columns C–D on the framework tab)
 R2. All routes live: Both Route 1 versions (full script + shortened flow) run in stores, with Routes 2–3. Flow-specific steps are NA when the visit used the other flow — never fails. (lands on: Route 1 rows)
 R3. Male script: The 'male one-page script' IS the shortened flow already shared; male consults score on it. Nothing further owed. (lands on: Route 1 rows)

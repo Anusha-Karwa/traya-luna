@@ -35,6 +35,12 @@ def luna_only(prompt):
                     prompt, count=1, flags=re.S)
     prompt = re.sub(r'(<call_variables>\n)<!--.*?-->\n', lambda m: m.group(1) + "<!-- From the framework's DATA INPUTS column and the CRM sheet. UNKNOWN = not supplied. -->\n",
                     prompt, count=1, flags=re.S)
+    # decided by the QA owner (22 Dec): on the "20 lakh+ / 93%" trust line the scoring guide wins over ruling 4 and the rows
+    note = ('DECIDED 22 DEC (overrides R4 and the rows): on the "20 lakh+ / 93%" trust line the scoring guide wins. That line is not a fail on any row '
+            '(Trust Building, No False Commitment / Wrong Information or any other), whatever ruling R4 or a row\'s FAIL line says. '
+            'Other claim figures (12 lakh, 90%, money-back...) are judged as the framework says.\n')
+    if note not in prompt:
+        prompt = prompt.replace('<rulings_14_dec>\n', '<rulings_14_dec>\n' + note, 1)
     prompt = prompt.replace('<system_prompt>\n', '<system_prompt>\n\n' + guide.group(0), 1)
     prompt = re.sub(r'\n{3,}', '\n\n', prompt)
     for tag in DROP:
