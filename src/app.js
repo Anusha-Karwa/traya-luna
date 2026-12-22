@@ -819,16 +819,9 @@ function renderProd(){const el=$('#prodOut');if(!el)return;if(!PROD){el.innerHTM
 /* ---------- Auto vs manual sheet: the auto audit written into the manual auditor's own sheet layout ---------- */
 let GTOUT=null;
 const GT_META=/^(date|call ?date|audit ?date|call ?id|case ?id|case ?no\.?|call ?duration|duration|qa ?name|auditor|route.*|coach.*|store.*|emp ?id|order ?id|language|score|total.*|overall.*|feedback.*|observation.*|remarks?|comments?|notes?|.*reasoning.*|transcript.*)$/i;
-const GT_SUBROWS={kitcontents:['4.2','4.3','4.6'],dosageusage:['6.2'],productsafety:['4.7'],shedding:['6.3'],
-  treatmenttimeline:['4.1'],hairlineexpectation:['4.9'],wronginformation:['7.7'],documentationaccuracy:['7.8','1.1']};
 function gtAuto(name,st){const a=st.audit;const rk=rkOf(segOf(a));const B=bauOf(scored(a).filter(r=>onForm(r.id,rk)),rk);const n=nrm(String(name).replace(/^cx:\s*/i,''));if(!n)return null;
   const items=B?.items||[];const subN=s=>nrm(String(s).split(':')[0]);
   let it=items.find(i=>i.subs.some(x=>{const l=subN(x);return l&&(l===n||(l.length>=6&&n.length>=6&&(l.includes(n)||n.includes(l))))}))||items.find(i=>{const p=nrm(i.par);return p===n||(n.length>=6&&(p.includes(n)||n.includes(p)))});
-  /* a column for one part of a form line is scored on that part's own framework checks, as the manual auditor scores it,
-     not on the whole line (one failed check would otherwise fail every column of the line); when none of its own checks
-     was scored (NA / Needs CRM), it takes the line's result */
-  const own=GT_SUBROWS[n];if(it&&own){const o=Object.fromEntries(rowsOf(a).map(r=>[r.id,r.outcome]));const v=own.map(id=>o[id]||'');
-    if(v.some(x=>/Fail|^Pass$/.test(x)))return v.includes('Critical Fail')?'Critical Fail':v.includes('Normal Fail')?'Fail':'Pass'}
   if(it)return stTxt(it);
   const id=gtCheck(name);if(!id)return null;const r=rowsOf(a).find(x=>x.id===id);if(!r||!r.outcome)return null;return r.outcome==='Normal Fail'?'Fail':r.outcome==='Needs CRM'?'NA':r.outcome}
 const gtNorm=v=>{const t=String(v||'').trim().toLowerCase();return !t?'':/^crit/.test(t)?'Critical Fail':/^(fail|no|n|normal fail)$/.test(t)?'Fail':/^(pass|yes|y)$/.test(t)?'Pass':/^n\.?a\.?$/.test(t)?'NA':'?'};
