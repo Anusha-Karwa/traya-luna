@@ -160,7 +160,27 @@ function expandAudit(j){if(Array.isArray(j.route))j.route={value:j.route[0],sour
   if(j.ti&&!j.transcript_issues)j.transcript_issues=j.ti;if(j.crm&&!j.crm_variable_risks)j.crm_variable_risks=j.crm;return j}
 let SPLIT=(()=>{try{return localStorage.getItem('aqa-split')!=='0'}catch(_){return true}})();
 /* one audit = one request, or two run side by side (sections 1–4 with the call facts, then 5–8 with the objection and SOP rows) */
-async function fullAudit(st,prog,ctl){const spkNote=await spkEnsure(st,prog,ctl);const j=await fullAudit0(st,prog,ctl);if(spkNote)(j.transcript_issues=j.transcript_issues||[]).push(spkNote);
+/* ---------- CRM notes from the backend sheet ----------
+   The local server reads the CRM Excel sheet in data/crm/ and serves the coach's notes per Convin call ID (/api/crm).
+   A call is matched by the Convin call ID at the end of its file name (…_5485285.json). The notes go into the
+   "Visitor log / CRM visit summary" slot, which the scoring guide's CRM CORROBORATION and DOCUMENTATION rules read.
+   Only notes are sent: the sheet's scores, links and IDs never reach the audit. On claude.ai there is no server: nothing happens. */
+let CRM=null,CRM_FILE='';
+async function crmLoad(){if(CRM)return CRM;try{const r=await fetch('/api/crm');if(!r.ok)throw 0;const j=await r.json();CRM=j.calls||{};CRM_FILE=j.file||''}catch(_){CRM={}}return CRM}
+const crmIdOf=st=>{for(const s of[st.file,st.vars?.CALL_ID])if(s){const m=String(s).replace(/\.[^.]+$/,'').match(/(\d{6,9})(?!.*\d{6,9})/);if(m)return m[1]}return''};
+const crmClean=t=>{t=String(t||'').trim();return /^(—|-|no case summary in crm)?$/i.test(t)?'':t};
+function crmBlock(c){const other=crmClean(c.other).split(/\s*\|\|\s*/).filter(x=>x&&!/marked as unanswered/i.test(x)).join(' || ');
+  const parts=[crmClean(c.visit)&&'Store-visit comment (written by the hair coach within 2 days of the visit): '+crmClean(c.visit),
+    crmClean(c.summary)&&'CRM case summary (latest): '+crmClean(c.summary),
+    other&&'Other CRM comments, newest first (written after the visit, by the support team; context only): '+(other.length>1500?other.slice(0,1500)+' …':other)].filter(Boolean);
+  return parts.length?'CRM BLOCK for this call (from the CRM sheet):\n'+parts.join('\n'):''}
+/* fills the call's CRM slot from the sheet; a slot the auditor typed in by hand is left alone */
+async function crmApply(st){await crmLoad();const id=crmIdOf(st),c=id&&CRM[id];if(!c){if(st.crmFrom){if(st.vars.VISITOR_LOG===st.crmText)delete st.vars.VISITOR_LOG;st.crmFrom='';st.crmText=''}return false}
+  const b=crmBlock(c);if(!b)return false;
+  if(!st.vars.VISITOR_LOG||st.vars.VISITOR_LOG===st.crmText){st.vars.VISITOR_LOG=b;st.crmText=b;st.crmFrom=CRM_FILE+' · '+id}
+  if(!st.vars.COACH&&c.coach)st.vars.COACH=c.coach;return true}
+crmLoad();
+async function fullAudit(st,prog,ctl){await crmApply(st);const spkNote=await spkEnsure(st,prog,ctl);const j=await fullAudit0(st,prog,ctl);if(spkNote)(j.transcript_issues=j.transcript_issues||[]).push(spkNote);
   const miss=(j.rows||[]).filter(r=>r.missing).map(r=>r.id);
   if(miss.length){prog&&prog(`GPT left out ${miss.length} check${miss.length>1?'s':''} (${miss.slice(0,6).join(', ')}${miss.length>6?'…':''}); asking for ${miss.length>1?'them':'it'} again…`);
     try{const k=expandAudit(await ask(build('AUDIT',AUDIT_TASK(miss,false),st),null,ctl));const by={};for(const r of(k.rows||[])){const id=normId(r.id);by[id]={...r,id,outcome:normStatus(r.outcome||r.status)}}
@@ -1150,7 +1170,7 @@ async function saveCall(st=S){if(!st.vars.CALL_ID)st.vars.CALL_ID='CALL-'+Date.n
 async function loadIndex(){
   if(!db){LOADING=false;renderAll();return}
   const tm=setTimeout(()=>{if(LOADING)$('#dbNote').textContent='Saved calls are slow to load. They appear as soon as they arrive.'},10000);
-  try{const q=await db.collection('index').orderBy('updated','desc').limit(2000).get();IDX=q.docs.map(d=>({...JSON.parse(JSON.stringify(d.data())),key:d.id}));
+  try{const q=await db.collection('index').orderBy('updated','desc').limit(2000).get();IDX=q.docs.map(d=>({...JSON.parse(JSON.stringify(d.data())),key:d.id}));spkStale();
     if(!IDX.length){const c=await db.collection('calls').limit(50).get();
       for(const d of c.docs){const st={...fresh(),...JSON.parse(JSON.stringify(d.data())),id:d.id};st.vars=migrate(st.vars);if(st.audit)st.audit=normAudit(st.audit);if(st.latest)st.latest=normAudit(st.latest);const sum=summaryOf(st);sum.updated=st.updated||Date.now();IDX.push(sum);try{await db.doc('index/'+d.id).set(sum)}catch(_){}}}}
   catch(e){$('#dbNote').textContent='Could not load saved calls: '+e.message}
@@ -1181,7 +1201,7 @@ async function filesFromDrop(dt){const items=[...(dt.items||[])].map(i=>i.webkit
   const out=[];const walk=async(e,path)=>{if(e.isFile){const f=await new Promise((ok,no)=>e.file(ok,no));f._path=path+f.name;out.push(f)}else if(e.isDirectory){const r=e.createReader();let batch;do{batch=await new Promise((ok,no)=>r.readEntries(ok,no));for(const c of batch)await walk(c,path+e.name+'/')}while(batch.length)}};
   for(const e of items)await walk(e,'');return out}
 async function savedCall(key){if(LOCAL[key])return LOCAL[key];const c=IDX.find(x=>x.key===key);if(c)return await loadCallState(key);if(!db)return null;try{const d=await db.doc('calls/'+key).get();if(d.exists){const st={...JSON.parse(JSON.stringify(d.data())),id:key};LOCAL[key]=st;return st}}catch(_){}return null}
-async function ingest(files){files=[...files].filter(f=>!/^\./.test(f.name)&&!/(^|\/)\./.test(f._path||f.webkitRelativePath||''));if(!files.length)return;const info=$('#upInfo'),made=[],bad=[],skipped=[],restored=[],already=[],replaced=[];for(let w=0;LOADING&&w<150;w++)await new Promise(r=>setTimeout(r,200));
+async function ingest(files){files=[...files].filter(f=>!/^\./.test(f.name)&&!/(^|\/)\./.test(f._path||f.webkitRelativePath||''));if(!files.length)return;const info=$('#upInfo'),made=[],bad=[],skipped=[],restored=[],already=[],replaced=[];let withCrm=0;for(let w=0;LOADING&&w<150;w++)await new Promise(r=>setTimeout(r,200));
   const tx=files.filter(f=>TEXT_EXT.test(f.name)),mx=files.filter(f=>MAN_EXT.test(f.name));for(const f of files)if(!TEXT_EXT.test(f.name)&&!MAN_EXT.test(f.name))skipped.push(f.name);
   const folders=new Set(files.map(folderOf).filter(Boolean));
   info.classList.add('pulse');
@@ -1194,7 +1214,7 @@ async function ingest(files){files=[...files].filter(f=>!/^\./.test(f.name)&&!/(
       if(ex&&(running&&S.id===ex.id||['queued','running'].includes(BSTAT[ex.id]?.state))){bad.push(`${file.name}: this call is being audited right now; add it again when it is done`);continue}
       const st={...fresh(),vars:v,transcript:t,file:file.name,folder:folderOf(file),created:Date.now(),id:did(v.CALL_ID),tmeta:META?{labels:META.labels,gaps:META.gaps}:null};
       if(ex){for(const f of['manualRows','manualFacts','manualSrc','manualCase'])if(ex[f]!=null)st[f]=ex[f];replaced.push(st.id)}
-      await saveCall(st);made.push(st);if(S.id===st.id&&!running)loadState(JSON.parse(JSON.stringify(st)))}
+      if(await crmApply(st))withCrm++;await saveCall(st);made.push(st);if(S.id===st.id&&!running)loadState(JSON.parse(JSON.stringify(st)))}
     catch(e){bad.push(`${file.name}: ${e.message||e}`)}}
   /* manual audits (.xlsx): attach each to the call with the same name, preferring one in the same folder */
   let matched=0;const unmatched=[];
@@ -1206,7 +1226,7 @@ async function ingest(files){files=[...files].filter(f=>!/^\./.test(f.name)&&!/(
       st.manualRows=rows;st.manualFacts=facts.length?facts:null;st.manualSrc=file.name;st.manual='';await saveCall(st);if(S.id===st.id)loadState(JSON.parse(JSON.stringify(st)));matched++}
     catch(e){bad.push(`${file.name}: ${e.message||e}`)}}
   info.classList.remove('pulse');
-  info.textContent=[already.length&&`${already.length} transcript${already.length>1?'s are':' is'} already on ${already.length>1?'their calls':'its call'}: nothing changed.`,restored.length&&`Put the transcript back on ${restored.length} audited call${restored.length>1?'s':''}.`,made.length&&`${made.length-replaced.length?`Added ${made.length-replaced.length} new call${made.length-replaced.length>1?'s':''}`:''}${made.length-replaced.length&&replaced.length?' and ':''}${replaced.length?`started ${replaced.length} saved call${replaced.length>1?'s':''} afresh (old audit cleared)`:''}${folders.size?` from ${folders.size} folder${folders.size>1?'s':''}`:''}${db?'':' (this view cannot save, so they last until you close it)'}. ${made.length>1?`All ${made.length} are ticked below: fill them, or untick the ones to leave for later.`:'It is ticked below, ready to fill.'}`,
+  info.textContent=[already.length&&`${already.length} transcript${already.length>1?'s are':' is'} already on ${already.length>1?'their calls':'its call'}: nothing changed.`,restored.length&&`Put the transcript back on ${restored.length} audited call${restored.length>1?'s':''}.`,made.length&&`${made.length-replaced.length?`Added ${made.length-replaced.length} new call${made.length-replaced.length>1?'s':''}`:''}${made.length-replaced.length&&replaced.length?' and ':''}${replaced.length?`started ${replaced.length} saved call${replaced.length>1?'s':''} afresh (old audit cleared)`:''}${folders.size?` from ${folders.size} folder${folders.size>1?'s':''}`:''}${db?'':' (this view cannot save, so they last until you close it)'}. ${made.length>1?`All ${made.length} are ticked below: fill them, or untick the ones to leave for later.`:'It is ticked below, ready to fill.'}${CRM_FILE?` CRM notes from ${CRM_FILE} found for ${withCrm} of ${made.length}.`:''}`,
     matched&&`Attached ${matched} manual audit${matched>1?'s':''} to their calls.`,unmatched.length&&`No call with the same name for ${unmatched.join(', ')}.`,
     skipped.length&&`Skipped ${skipped.length} other file${skipped.length>1?'s':''}.`,bad.length&&`Could not read ${bad.join('; ')}.`].filter(Boolean).join(' ')||'Nothing to add: no transcript or manual audit files found.';
   /* nothing is filled until you choose: the new calls are ticked, ready for “Fill the rubric for selected” */

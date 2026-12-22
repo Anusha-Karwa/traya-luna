@@ -36,15 +36,16 @@ Marathi calls are out of scope, so the Marathi excerpt is left out of the Hindi 
 | S-v3.2 (real examples) | 0.81 (3 runs) | 0.78 (73% / 83%) |
 | S-v3.3 (+ tablet-form rule) | 0.87 (3 runs) | 0.78 (82% / 75%) |
 | S-v3.4 | 0.86 | 0.78 (80% / 76%) |
-| **S-v3.5 (live: Marathi removed)** | **0.83** | **0.82 (81% / 82%)** |
+| **S-v3.5 (Marathi removed; live until S-15.1)** | **0.83** | **0.82 (81% / 82%)** |
 
 Asking GPT three times and keeping the majority adds about 0.03 (S-v3.5: English 0.84, Hindi 0.87).
 
 `GOLD=gold_en` picks the English hand labels. `USE_OPENAI=1` (or `OPENAI_API_KEY`) sends the runs to OpenAI.
 
-## Candidate: S-15 (built only from 15 store calls, not live)
+## S-15.1 (built only from 15 store calls, live)
 
-`S-15-candidate.txt` was written only from 15 consultations whose segmentation runs agreed most (10 used for its
+`app/speaker_prompt.txt` (S-15.1) was written only from 15 consultations whose segmentation runs agreed most (10 used for its
 rules and examples, 5 kept back for testing). On hand-labelled stretches of the 5 held-back calls (2,259 words,
 5 runs each) it scored customer F1 0.82-0.83 (precision 80%, recall 86%), against 0.87 (precision 89%, recall 86%)
-for the live S-v3.5 on the same stretches, so S-v3.5 stays live.
+for S-v3.5 on the same stretches. It was made live on request so that segmentation follows those 15 calls;
+S-v3.5 is kept in `S-v3.5.txt`.

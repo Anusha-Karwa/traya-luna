@@ -6,7 +6,7 @@ let SPK_ON=(()=>{try{return localStorage.getItem('aqa-spk')!=='0'}catch(_){retur
 let SPK_PROMPT_DEFAULT='',SPK_PROMPT='',SPK_KEY='',SPK_FILT='all';const SPK_BUSY={};
 const SPK_WIN=40,SPK_CTX=8,SPK_PAR=3;/* lines per request (the size that was tested), lines of context before each window, requests at a time */
 let SPK_RUNS=(()=>{try{return localStorage.getItem('aqa-spk-runs')==='1'?1:3}catch(_){return 3}})();/* 3 (default) = ask three times, take the majority word by word, and rate the call by how often the runs agree */
-function spkBase(){return((SPK_PROMPT_DEFAULT.match(/Speaker prompt (S-v[\d.]+)/)||[])[1])||'S-v3'}
+function spkBase(){return((SPK_PROMPT_DEFAULT.match(/Speaker prompt (S-[\w.]+)/)||[])[1])||'S-v3'}
 function spkVer(){return spkBase()+(SPK_PROMPT&&SPK_PROMPT!==SPK_PROMPT_DEFAULT?' (edited)':'')}
 function spkHash(s){s=String(s||'');let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36)+'.'+s.length}
 /* the spoken lines of a transcript: header lines in [brackets] and silence markers are left out */
@@ -17,7 +17,10 @@ function tLines(t){const out=[];String(t||'').split('\n').forEach((raw,i)=>{let 
 /* turns: for each line, where each speaker's turn starts inside it ([{at, code}], the first at 0) */
 function spkTurns(p){if(Array.isArray(p?.turns))return p.turns;/* an S-v2 result: one code per line and at most one split */
   return(p?.codes||[]).map((c,k)=>{const t=[{at:0,code:c}],s=p.split?.[k];if(s&&s.at>0)t.push({at:s.at,code:s.code});return t})}
-function spkValid(st){const p=st?.spk;return !!(p&&p.sig===spkHash(st.transcript)&&spkTurns(p).length)}
+/* labels count as current when they were made for this transcript with the live prompt (any edits to it included);
+   labels from an older prompt are made again, unless someone reviewed or corrected them by hand */
+function spkValid(st){const p=st?.spk;if(!(p&&p.sig===spkHash(st.transcript)&&spkTurns(p).length))return false;if(!SPK_PROMPT_DEFAULT)return true;
+  return String(p.ver||'').split(' ')[0]===spkBase()||!!p.reviewed||Object.keys(p.edited||{}).length>0}
 /* the pieces of one line, each with its speaker */
 function spkPieces(text,turns){return(turns||[{at:0,code:'?'}]).map((t,i,a)=>({i,code:t.code,text:text.slice(t.at,i+1<a.length?a[i+1].at:text.length).trim()})).filter(x=>x.text)}
 /* where a quoted phrase starts in a line, at a word boundary, after position `from` */
@@ -227,5 +230,7 @@ document.addEventListener('change',async e=>{if(e.target.id==='spkJump'){SPK_KEY
   if(e.target.id==='spkRuns'){SPK_RUNS=+e.target.value===3?3:1;try{localStorage.setItem('aqa-spk-runs',String(SPK_RUNS))}catch(_){}}
   if(e.target.classList?.contains('spkT')){SPK_ON=e.target.checked;for(const x of document.querySelectorAll('.spkT'))x.checked=SPK_ON;try{localStorage.setItem('aqa-spk',SPK_ON?'1':'0')}catch(_){}}});
 document.addEventListener('input',e=>{if(e.target.id==='spkTa'){SPK_PROMPT=e.target.value;try{SPK_PROMPT!==SPK_PROMPT_DEFAULT?localStorage.setItem('aqa-spk-prompt-'+spkBase(),SPK_PROMPT):localStorage.removeItem('aqa-spk-prompt-'+spkBase())}catch(_){}const r=$('#spkReset');if(r)r.disabled=SPK_PROMPT===SPK_PROMPT_DEFAULT}});
-fetch('speaker_prompt.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{SPK_PROMPT_DEFAULT=t;let s=null;try{localStorage.removeItem('aqa-spk-prompt');s=localStorage.getItem('aqa-spk-prompt-'+spkBase())}catch(_){}SPK_PROMPT=s||t}).catch(()=>{});
+/* saved call summaries made with an older speaker prompt show as not segmented, so "Segment all" makes them again */
+function spkStale(){if(!SPK_PROMPT_DEFAULT||typeof IDX==='undefined')return;let n=0;for(const c of IDX)if(c.spk&&String(c.spk.ver||'').split(' ')[0]!==spkBase()&&!c.spk.reviewed&&!c.spk.edited){c.spk=null;n++}if(n&&typeof renderAll==='function')renderAll()}
+fetch('speaker_prompt.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{SPK_PROMPT_DEFAULT=t;let s=null;try{localStorage.removeItem('aqa-spk-prompt');s=localStorage.getItem('aqa-spk-prompt-'+spkBase())}catch(_){}SPK_PROMPT=s||t;spkStale()}).catch(()=>{});
 for(const x of document.querySelectorAll('.spkT'))x.checked=SPK_ON;

@@ -58,6 +58,78 @@ REFRESH_EVERY = 30  # seconds: reloading the page fetches the sheet again after 
 FRAMEWORK = {"source": "repository copy", "at": None, "error": None, "checked": 0.0}
 FW_LOCK = threading.Lock()
 
+# CRM notes for the audited calls, kept on this computer only (they hold customer data):
+# put the CRM Excel sheet in data/crm/ (or name it in TRAYA_CRM_FILE). Each row is matched to an uploaded
+# transcript by its Convin call ID (the number at the end of the transcript's file name).
+# Only the coach's CRM notes go to the audit; scores, links and IDs in the sheet never do.
+CRM_DIR = DATA / "crm"
+CRM_COLS = {"call": "convin call id", "coach": "coach", "type": "type of call", "duration": "convin duration",
+            "visit": "store-visit comment", "summary": "crm case summary", "other": "other recent comments"}
+CRM_CACHE = {"key": None, "rows": {}, "file": "", "error": ""}
+
+def read_xlsx(path):
+    """Rows of the first sheet of an .xlsx, as lists of strings (standard library only)."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(path) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", ns):
+                shared.append("".join(t.text or "" for t in si.iter("{%s}t" % ns["m"])))
+        wb = ET.fromstring(z.read("xl/workbook.xml"))
+        rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+        first = wb.find("m:sheets/m:sheet", ns).get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+        target = next(r.get("Target") for r in rels if r.get("Id") == first).lstrip("/")
+        sheet = ET.fromstring(z.read(target if target.startswith("xl/") else "xl/" + target))
+    rows = []
+    for row in sheet.iter("{%s}row" % ns["m"]):
+        cells = {}
+        for c in row.findall("m:c", ns):
+            col = 0
+            for ch in re.match(r"[A-Z]+", c.get("r")).group(0):
+                col = col * 26 + ord(ch) - 64
+            v = c.find("m:v", ns)
+            if c.get("t") == "s" and v is not None:
+                val = shared[int(v.text)]
+            elif c.get("t") == "inlineStr":
+                val = "".join(t.text or "" for t in c.iter("{%s}t" % ns["m"]))
+            else:
+                val = v.text if v is not None else ""
+            cells[col - 1] = (val or "").strip()
+        if cells:
+            rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+    return rows
+
+def crm_notes():
+    """{convin call id: notes} from the CRM sheet, re-read when the file changes."""
+    env = os.environ.get("TRAYA_CRM_FILE", "").strip()
+    files = [Path(env)] if env else sorted(CRM_DIR.glob("*.xlsx"), key=lambda f: f.stat().st_mtime, reverse=True) if CRM_DIR.exists() else []
+    files = [f for f in files if f.exists() and not f.name.startswith("~$")]
+    if not files:
+        CRM_CACHE.update(key=None, rows={}, file="", error="")
+        return CRM_CACHE
+    f = files[0]
+    key = (str(f), f.stat().st_mtime)
+    if CRM_CACHE["key"] == key:
+        return CRM_CACHE
+    try:
+        rows = read_xlsx(f)
+        head = [h.lower() for h in rows[0]]
+        idx = {k: next((i for i, h in enumerate(head) if h.startswith(name)), None) for k, name in CRM_COLS.items()}
+        if idx["call"] is None:
+            raise ValueError("no 'Convin call ID' column")
+        out = {}
+        for r in rows[1:]:
+            get = lambda k: r[idx[k]] if idx[k] is not None and idx[k] < len(r) else ""
+            cid = re.sub(r"\.0$", "", get("call"))
+            if cid.isdigit():
+                out[cid] = {k: get(k) for k in CRM_COLS if k != "call"}
+        CRM_CACHE.update(key=key, rows=out, file=f.name, error="")
+    except Exception as e:  # a bad sheet must not stop the dashboard
+        CRM_CACHE.update(key=key, rows={}, file=f.name, error=str(e))
+    return CRM_CACHE
+
 
 def db_path(parts):
     """Maps collection/doc/... to data/collection/doc.json, refusing anything else."""
@@ -171,6 +243,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send(200, SHIM.read_bytes(), "text/javascript; charset=utf-8")
         if path.startswith("/api/db/"):
             return self.db("GET")
+        if path == "/api/crm":
+            c = crm_notes()
+            return self.json(200, {"file": c["file"], "error": c["error"], "calls": c["rows"]})
         super().do_GET()
 
     def do_PUT(self):
@@ -297,5 +372,12 @@ if __name__ == "__main__":
     if FRAMEWORK["source"] == "Google Sheet":
         print(f"Framework: read from the Google Sheet at {FRAMEWORK['at']}")
     print(f"Model: {MODEL} via {NAME} · reasoning {REASONING or 'none'} · saving to {DATA}")
+    c = crm_notes()
+    if c["error"]:
+        print(f"CRM notes: could not read {c['file']}: {c['error']}")
+    elif c["file"]:
+        print(f"CRM notes: {len(c['rows'])} calls from {c['file']}")
+    else:
+        print(f"CRM notes: none (put the CRM Excel sheet in {CRM_DIR})")
     print(f"Dashboard: http://127.0.0.1:{port}/")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

@@ -37,6 +37,17 @@ With an OpenRouter key instead, set `OPENROUTER_API_KEY`. With both set, OpenAI 
 - Calls, rules and reports are saved as JSON files in `data/` (set `TRAYA_DATA_DIR` to move it). `data/` is gitignored because it holds customer data.
 - The Google Sheets features (the Auto QA audits sheet, reading a sheet live, the combined Google Sheet) are hidden. Upload the manual audit as `.xlsx` and use **Download Excel** instead.
 
+## CRM notes (backend sheet)
+
+Put the CRM Excel sheet for the audited calls (one row per call: Convin call ID, coach, store-visit comment, CRM case
+summary, other recent comments) in `data/crm/` on the computer that runs `server.py`, or name it in `TRAYA_CRM_FILE`.
+It stays on that computer (`data/` and `*.xlsx` are gitignored). At start the server prints `CRM notes: 34 calls from …`.
+
+Each uploaded transcript is matched by the Convin call ID at the end of its file name (`…_5485285.json`). The notes go
+into the call's "Visitor log / CRM visit summary" field as a CRM block, which the scoring guide uses to rescue steps the
+transcript misses (CRM CORROBORATION) and to check Documentation. Comments that only say an engagement call was
+unanswered are dropped. The sheet's score, links and IDs are never sent to GPT. A CRM field typed in by hand is kept.
+
 ## Coach / customer segmentation (speaker pass)
 
 Store recordings come from one microphone. In the LeadVision files every segment is labelled "agent" (175 of 178
@@ -45,7 +56,7 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
 - **Loading:** "agent" (or numbered clusters such as "agent 1 / agent 2") is treated as no label, not as Coach.
   Stretches longer than 35 words are sliced into ~35-word lines with estimated times (`[~12:34]`).
 - **Speaker pass (on by default):** with **Segment coach / customer first** ticked, the call is sent to GPT in parts of
-  40 lines (with the 8 lines before each part as context), using `app/speaker_prompt.txt` (S-v3.5). GPT marks where
+  40 lines (with the 8 lines before each part as context), using `app/speaker_prompt.txt` (S-15.1, written only from the 15 calls with the steadiest segmentation). GPT marks where
   every turn starts inside each line and who spoke it: Coach, Customer, Other staff, Other person or Unclear. The audit
   then reads one turn per line (`[~01:35] Customer: mahine se ho raha hai`). Untick the box to use the old behaviour
   (the audit infers speakers itself, rule G5).
@@ -64,10 +75,12 @@ sample calls), the customer is never labelled, and half the calls arrive as one 
 - **Check and correct:** **Segment speakers for selected** runs only this step. The **Speakers** button shows every line
   split into turns, each with its own speaker dropdown; corrections are marked "(QA)" in what the audit reads. The
   panel can also ask GPT three times and take the majority word by word (steadier, 3x the cost).
-- **Tested:** S-v3.5 finds the customer's words with F1 0.82 on 2,573 hand-labelled words from five English calls and
+- **Tested:** the live S-15.1 scored customer F1 0.82-0.83 on 5 held-back calls; the previous prompt S-v3.5 (kept in
+  `tools/speaker-eval/S-v3.5.txt`) finds the customer's words with F1 0.82 on 2,573 hand-labelled words from five English calls and
   0.83 on five Hindi / Hindi-English excerpts (first prompt S-v2: 0.76; labelling everything Coach: 0). Marathi calls are
   out of scope. Every example in the prompt is a real line from the calls, names masked. See `tools/speaker-eval/`.
-- Labels are saved on the call and reused by every re-fill; a changed transcript drops them. If segmentation fails, the
+- Labels are saved on the call and reused by every re-fill; a changed transcript drops them, and so does a new speaker
+  prompt version (unless the labels were reviewed or corrected by hand). If segmentation fails, the
   audit runs on the unlabelled transcript and says so in its transcript issues.
 
 ## The framework comes from a Google Sheet
@@ -90,7 +103,7 @@ The **scoring guide** for the model (how strict to be, NA first, when Critical i
 |---|---|
 | `app/index.html` | The page that is published (built from `src/`) |
 | `app/prompt.txt` | The audit prompt, P-v5 (built by `build/build_prompt.py`) |
-| `app/speaker_prompt.txt` | The speaker prompt, S-v3.5: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
+| `app/speaker_prompt.txt` | The speaker prompt, S-15.1: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
 | `app/rubric.json` | The framework rows, CRM fields, rulings, edge cases and the two BAU forms with each line's linked checks (built by `build/build_prompt.py`) |
 | `src/head.html` | Page head and base styles |
 | `src/extra.css` | Additional styles |
