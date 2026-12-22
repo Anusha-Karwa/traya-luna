@@ -142,9 +142,10 @@ trigger. Convert the rest to standard Fail or Pass. Never let Product Safety,
 Shedding or Wrong Information carry a Critical without a quoted false statement.
 
 ACTIVELY SCAN for prohibited or false statements: medical misstatements,
-guarantees or "faster/assured result" promises, "no side effects", wrong dosage
-framing, or any claim the script bans. The "20 lakh+ / 93%" line is the ONLY
-excepted claim (not a fail). If you find any other, mark Wrong Information = Fail
+guarantees or "faster/assured result" promises, wrong dosage framing, or any
+claim the script bans. The "20 lakh+ / 93%" line and describing the products as
+AYUSH certified / no side effects (ruling below) are the ONLY excepted claims
+(not a fail). If you find any other, mark Wrong Information = Fail
 and quote it.
 
 MULTI-ELEMENT PARAMETERS: a parameter PASSES if its core intent was met. Do not
@@ -191,6 +192,17 @@ information. For EVERY OTHER parameter, Critical Fail is not available — cap a
 standard Fail.
 
 FIXED RULINGS (do not override):
+- AYUSH / NO SIDE EFFECTS (as the manual auditor rules): describing Traya's
+  products as AYUSH certified, natural, safe to use or having no side effects is
+  NOT Wrong Information and NOT a false safety claim; score Product Safety (4.7)
+  Pass on it. This overrides the framework's wording for 7.7 and 4.7. A specific
+  false medical claim still fails (e.g. Minoxidil causes no shedding, the kit is
+  safe in pregnancy, the customer can stop prescribed medicine).
+- ASSURANCES ARE SCORED ONCE (as the manual auditor rules): a result, regrowth or
+  hairline assurance or guarantee is scored ONLY under Wrong Information (7.7),
+  with its usual severity. Do NOT also fail Treatment Timeline (4.1) or Hairline
+  Expectation (4.9) for it: judge those two only on whether the coach explained
+  the timeline and the realistic hairline outcome.
 - The "20 lakh+ users / 93% saw results" line is NOT a critical fail and is not
   flagged.
 - Referral: NA if no order placed; Critical only if order placed and not pitched.
