@@ -101,7 +101,7 @@ The **scoring guide** for the model (how strict to be, NA first, when Critical i
 | Path | What it is |
 |---|---|
 | `app/index.html` | The page that is published (built from `src/`) |
-| `app/prompt.txt` | The audit prompt, P-v5 (built by `build/build_prompt.py`) |
+| `app/prompt.txt` | The audit prompt: the Luna scoring guide (`build/luna_prompt.txt`) as the only instructions, then the call data (run control, CRM / call variables, transcript), the framework's 14 Dec rulings, call facts and rows, and the row order. The base prompt's own instructions are dropped by `build/luna_only.py` |
 | `app/speaker_prompt.txt` | The speaker prompt, S-15.1: how to split a transcript into turns and say who is Coach, Customer, Other staff, Other person or Unclear |
 | `app/rubric.json` | The framework rows, CRM fields, rulings, edge cases and the two BAU forms with each line's linked checks (built by `build/build_prompt.py`) |
 | `src/head.html` | Page head and base styles |

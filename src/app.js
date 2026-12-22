@@ -44,7 +44,7 @@ const DEMO_T=`[00:03] Coach: नमस्कार सर, Traya मध्ये
 const BASE_CONTRACT=`
 
 <app_output_contract>
-You are running inside the Presale Auto-QA dashboard. The dashboard renders your answer, so reply with ONE valid JSON object and nothing else: no prose, no markdown fences. All rubric logic, precedence, evidence and status rules above still apply; only the output format changes. The dashboard keeps the Side Panel itself, so do not write one. Use the row IDs exactly as in <in_store_framework> (e.g. "7.4", "OH-07", "SOP-02"). Quote evidence in the language and script it was transcribed in, with an English gloss in [brackets] when it is not English; write everything else in English.
+You are running inside the Presale Auto-QA dashboard. The dashboard renders your answer, so reply with ONE valid JSON object and nothing else: no prose, no markdown fences. The instructions above still apply; only the output format changes. The dashboard keeps the Side Panel itself, so do not write one. Use the row IDs exactly as in <in_store_framework> (e.g. "7.4", "OH-07", "SOP-02"). Quote evidence in the language and script it was transcribed in, with an English gloss in [brackets] when it is not English; write everything else in English.
 </app_output_contract>`;
 
 let EDGES='',EDGES_SAVED='';
@@ -148,7 +148,7 @@ Reply with ONE compact JSON object on as few lines as possible (no indentation),
  "ti":["transcript issues"],"crm":["CRM variable risks"]}
 outcome is one of: Pass, Normal Fail, Critical Fail, NA, Needs CRM (and among the row's allowed outcomes).
 A row you score "Unverified — treat as Pass" is written with outcome "Pass", flag "T", and "Unverified: <what was unreadable>" as its rule field.
-flags: letters, or "" for none: R = needs human review, S = shown on screen only (G7), T = transcript risk.
+flags: letters, or "" for none: R = needs human review, S = shown on screen only, T = transcript risk.
 A row that is NA is written as just ["id","NA"], nothing else. Leave out empty trailing fields. Keep every text short: the dashboard shows the framework's own conditions next to your answer.${withFacts?`
 "facts" holds all ${RB.facts.length} facts, n = 1…${RB.facts.length}: ${RB.facts.map(f=>f.n+' '+f.fact).join('; ')}.`:''}
 "rows" holds EVERY one of these rows, in this order: ${ids.join(', ')}.`};

@@ -236,9 +236,17 @@ class Handler(SimpleHTTPRequestHandler):
             html = html.replace("<head>", '<head><script src="/claude-shim.js"></script>', 1)
             html = html.replace("calls and rules are saved on this computer", f"saved on this computer · {MODEL} · reasoning {REASONING or 'none'} · {framework_label()}")
             return self.send(200, html.encode(), "text/html; charset=utf-8")
-        if path in ("/prompt.txt", "/rubric.json") and (BUILT / path[1:]).exists():
-            kind = "text/plain; charset=utf-8" if path.endswith(".txt") else "application/json"
-            return self.send(200, (BUILT / path[1:]).read_bytes(), kind)
+        if path == "/prompt.txt":
+            # a prompt built before the Luna-only change (an older copy in data/framework) is trimmed the same way
+            src = BUILT / "prompt.txt" if (BUILT / "prompt.txt").exists() else APP / "prompt.txt"
+            text = src.read_text(encoding="utf-8")
+            if "<role>" in text:
+                sys.path.insert(0, str(ROOT / "build"))
+                from luna_only import luna_only
+                text = luna_only(text)
+            return self.send(200, text.encode("utf-8"), "text/plain; charset=utf-8")
+        if path == "/rubric.json" and (BUILT / "rubric.json").exists():
+            return self.send(200, (BUILT / "rubric.json").read_bytes(), "application/json")
         if path == "/claude-shim.js":
             return self.send(200, SHIM.read_bytes(), "text/javascript; charset=utf-8")
         if path.startswith("/api/db/"):

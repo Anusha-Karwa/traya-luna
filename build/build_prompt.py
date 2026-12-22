@@ -606,6 +606,10 @@ else:
 if luna:
     assert prompt.count('</role>\n') == 1
     prompt = prompt.replace('</role>\n', '</role>\n\n<scoring_guide>\n' + luna + '\n</scoring_guide>\n', 1)
+# the Luna scoring guide is the only instructions: the base prompt's own instructions are dropped (build/luna_only.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from luna_only import luna_only
+prompt = luna_only(prompt)
 open(OUT + '/prompt.txt', 'w', encoding='utf-8', newline='\n').write(prompt)
 print('rows', len(rows), 'core', len(core), 'OH', oh, 'SOP', sop, 'facts', len(facts), 'crm', len(crm), 'rulings', len(rulings), 'edges', len(edge_lines), 'prompt', len(prompt))
 print('sections', sec_ids)
