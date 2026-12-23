@@ -22,9 +22,12 @@ head = [one(h).lower() for h in next(ws.iter_rows(min_row=1, max_row=1, values_o
 # them to the 'Internal - Critical & Weightage' tab (same rows, same order) and keeps 7 columns here.
 adapted = len(head) > 2 and head[2].startswith('parameter description')
 col = lambda name: next(i for i, h in enumerate(head) if h.startswith(name))
-cw = []
+cw, cwby, seen = [], {}, {}
 if adapted:
     cw = [r for r in wb['Internal - Critical & Weightage'].iter_rows(min_row=2, values_only=True) if any(r)]
+    cwby, seen = {}, {}
+    for w in cw:
+        cwby.setdefault(one(w[1]), []).append(w)
     C = dict(desc=col('parameter description'), ok=col('pass'), bad=col('fail'), na=col('na'), inputs=col('data inputs'))
 else:
     C = dict(desc=4, ok=5, bad=6, na=7, inputs=8)
@@ -35,14 +38,29 @@ for r in ws.iter_rows(min_row=2, values_only=True):
     if clean(r[0]):
         param = one(r[0])
     if adapted:
-        w = cw[len(raw)]
-        assert one(w[1])[:25] == one(r[1])[:25], ('criticality tab out of step', r[1], w[1])
+        # matched by sub-parameter name, in order (the tabs can differ in length: a row listed twice in the main tab
+        # and once in the criticality tab takes the same criticality and weightage both times)
+        k = one(r[1])
+        seen[k] = seen.get(k, 0) + 1
+        ws_ = cwby.get(k) or cwby.get(next((x for x in cwby if x[:25] == k[:25]), ''), [])
+        assert ws_, ('sub-parameter missing from the criticality tab', k)
+        w = ws_[min(seen[k], len(ws_)) - 1]
         c, d = one(w[2]), one(w[3])
     else:
         c, d = one(r[2]), one(r[3])
     raw.append(dict(param=param, sub=one(r[1]), c=c, d=d, desc=str(get(r, C['desc']) or ''), ok=str(get(r, C['ok']) or ''),
                     bad=str(get(r, C['bad']) or ''), na=str(get(r, C['na']) or ''), inputs=str(get(r, C['inputs']) or '')))
-assert len(raw) == 99, len(raw)
+# a check listed twice (the adapted sheet keeps four old CX rows below their rewritten FL-v2.0 versions): keep the first
+_seen, _dups = set(), []
+for x in list(raw):
+    k = re.sub(r'\(.*?\)', '', x['sub'].lower())
+    k = re.sub(r'[^a-z0-9]', '', k)
+    if k in _seen:
+        raw.remove(x); _dups.append(x['sub'])
+    _seen.add(k)
+if _dups:
+    print('DUPLICATE checks in the sheet, later copies skipped:', _dups)
+assert len(raw) in (99, 95), len(raw)
 
 def short_section(p):
     p = re.sub(r'\s*\(.*?\)\s*$', '', p)
@@ -162,9 +180,14 @@ OV = {  # BAU cells the parser cannot read cleanly: (route, crit, weight, group)
  '5.7': [('1', None, 0.0, None), ('2', None, 0.0, None), ('3', None, 0.0, None)],
  '7.3': [('2', None, 2.0, 'Concern listening & probing'), ('3', None, 2.0, 'Concern listening & probing')],
  '7.7': [('2', None, None, 'No False Commitment'), ('3', None, None, 'No False Commitment')],
- '8.3': [('1', None, None, 'Active listening / Interruption / Overlapping')],
- '8.2': [('1', None, None, 'Active listening / Interruption / Overlapping')],
 }
+# the CX rows are found by name: the FINAL framework has 11 (8.1 Professional Conduct … 8.11 Overcomplication), the FL-v2.0
+# Luna-adapted sheet merges them into 7 Convin units (8.1 Active Listening / Interruption / Overlapping / Acknowledgement / Deflection …)
+CXROWS = [r for r in rows if r['id'].startswith('8.')]
+def CX(*keys):
+    return [r['id'] for r in CXROWS if any(norm(r['check']).startswith(norm(k)) for k in keys)]
+for rid in CX('Active Listening', 'Interruption'):
+    OV.setdefault(rid, []).append(('1', None, None, 'Active listening / Interruption / Overlapping'))
 for r in rows:
     for rr, c, w, g in OV.get(r['id'], []):
         if c is not None: r['critR'][rr] = c
@@ -183,7 +206,7 @@ for r in rows:  # fields the existing views read
     r['source'] = 'FINAL In-Store Auto-QA Framework, 14 Dec'
 names = [norm(r['check']) for r in rows]
 assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
-ID = lambda name: next(r['id'] for r in rows if r['check'].lower().startswith(name.lower()))
+ID = lambda name: next((r['id'] for r in rows if r['check'].lower().startswith(name.lower())), None) or next(r['id'] for r in rows if name.lower() in r['check'].lower())
 
 # ---------------- variables (from DATA INPUTS) ----------------
 YN = 'sel:UNKNOWN|Yes|No'
@@ -343,10 +366,10 @@ MAP_PRE = {
  ('Referral Program', ''): ['7.5'],
  ('Information & Documentation', ''): ['7.7', '7.8', '1.1'],
  ('Call Closing', ''): ['7.1'],
- ('Active listening', ''): ['8.2', '8.3'],
- ('Deflection', ''): ['8.6'], ('Acknowldgement', ''): ['8.7'],
- ('Assurance', ''): ['8.5'], ('Professional Conduct', ''): ['8.1'], ('Tone', ''): ['8.8', '8.4'],
- ('POIs', ''): ['8.10'], ('Repetition', ''): ['8.9'], ('Overcomplication', ''): ['8.11'],
+ ('Active listening', ''): CX('Active Listening', 'Interruption'),
+ ('Deflection', ''): CX('Deflection') or CX('Active Listening'), ('Acknowldgement', ''): CX('Acknowledgement') or CX('Active Listening'),
+ ('Assurance', ''): CX('Assurance'), ('Professional Conduct', ''): CX('Professional Conduct'), ('Tone', ''): CX('Tone', 'Clarity'),
+ ('POIs', ''): CX('POIs'), ('Repetition', ''): CX('Repetition'), ('Overcomplication', ''): CX('Overcomplication'),
 }
 MAP_REP = {
  ('Call Opening', ''): ['1.2'],
@@ -368,15 +391,15 @@ MAP_REP = {
  ('CRM Documentation', ''): ['7.8'],
  ('Language Preference', ''): ['7.6'], ('Expected Delivery Date', ''): ['7.6'], ('Program Governance', ''): ['7.5'],
  ('Customer VOC', ''): ['7.6'], ('Repeat Escalation', ''): ['7.6'],
- ('Active listening', ''): ['8.2', '8.3'],
- ('Deflection', ''): ['8.6'], ('Acknowldgement', ''): ['8.7'],
- ('Assurance', ''): ['8.5'], ('Professional Conduct', ''): ['8.1'], ('Tone', ''): ['8.8', '8.4'],
- ('POIs', ''): ['8.10'], ('Repetition', ''): ['8.9'], ('Overcomplication', ''): ['8.11'],
+ ('Active listening', ''): CX('Active Listening', 'Interruption'),
+ ('Deflection', ''): CX('Deflection') or CX('Active Listening'), ('Acknowldgement', ''): CX('Acknowledgement') or CX('Active Listening'),
+ ('Assurance', ''): CX('Assurance'), ('Professional Conduct', ''): CX('Professional Conduct'), ('Tone', ''): CX('Tone', 'Clarity'),
+ ('POIs', ''): CX('POIs'), ('Repetition', ''): CX('Repetition'), ('Overcomplication', ''): CX('Overcomplication'),
 }
 ids_all_rows = {r['id'] for r in rows}
 for items, MAP in ((PRE, MAP_PRE), (REP, MAP_REP)):
     for (par, sub), rids in MAP.items():
-        it = find(items, par, sub); assert all(x in ids_all_rows for x in rids), rids; it['rows'] += rids
+        it = find(items, par, sub); assert rids and all(x in ids_all_rows for x in rids), (par, rids); it['rows'] += [x for x in rids if x not in it['rows']]
 FORMS = {'1': dict(name='Presales new cx Consultation', routes='Route 1', items=PRE),
          '2': dict(name='Repeat Cx visit in store', routes='Routes 2–3', items=REP)}
 for k, f in FORMS.items():

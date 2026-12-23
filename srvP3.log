@@ -1,0 +1,21 @@
+Model: gpt-5.6-luna via OpenAI · reasoning medium · saving to /tmp/claude-0/s/933660678163/scratchpad/dP
+CRM notes: 34 calls from crm.xlsx
+Dashboard: http://127.0.0.1:8843/
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET /claude-shim.js HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET /speaker_prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET /api/crm HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET /prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:33] "GET /rubric.json HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET /claude-shim.js HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET /speaker_prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET /api/crm HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET /rubric.json HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:37] "GET /prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET /claude-shim.js HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET /speaker_prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET /api/crm HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET /prompt.txt HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 00:43:50] "GET /rubric.json HTTP/1.1" 200 -

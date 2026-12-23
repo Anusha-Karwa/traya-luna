@@ -1,4 +1,4 @@
-<!-- Prompt P-v5 · 14 Dec 2026 · built from "Traya FINAL In-Store Auto-QA Framework 14 Dec": 61 framework checks in 8 sections, 25 objection scenarios, 13 doctor-consultation SOPs, Routes 1–3 with BAU criticality and weightage, 17 rulings of 14 Dec. Transcripts in Hindi, Marathi, English or a mix. -->
+<!-- Prompt P-v5 · 14 Dec 2026 · built from "Traya FINAL In-Store Auto-QA Framework 14 Dec": 57 framework checks in 8 sections, 25 objection scenarios, 13 doctor-consultation SOPs, Routes 1–3 with BAU criticality and weightage, 17 rulings of 14 Dec. Transcripts in Hindi, Marathi, English or a mix. -->
 <system_prompt>
 
 <scoring_guide>
@@ -39,8 +39,9 @@ root causes of the customer's hair loss for an accurate, personalised plan. It i
 NOT about whether the test was physically conducted. PASS if the coach gives any
 reason for the hair test (root cause / accurate diagnosis / personalised plan), in
 any phrasing or garbled form. FAIL only if the purpose is absent AND the transcript
-is clean at that point. Never "Needs CRM." Scope: only English/Hinglish calls are
-in scope; Telugu calls are excluded upstream.
+is clean at that point. Never "Needs CRM." (Scope note: the live tool is deployed on
+English/Hinglish calls; on a calibration or evaluation run, score every call you are
+given, whatever its language.)
 
 RECOGNITION GLOSSARY — the kit/presence content routinely appears in these
 garbled or transliterated forms; treat any as the behaviour being PRESENT:
@@ -108,14 +109,17 @@ NA GATES COME FIRST. Some parameters are scored only if a trigger occurred. If
 the trigger did not occur, the parameter is NA — never Fail:
  - Discounts & Online Offer: NA unless the customer raised price, a discount, or
    an online offer. NEVER Fail a coach for not proactively offering a discount.
-   DETERMINISTIC (P-v9): if the topic was not raised, the outcome is NA — never
-   Pass. Default to NA, not Pass.
+   MANDATORY CUSTOMER QUOTE (P-v11): score this ONLY if you can quote the CUSTOMER
+   raising price / a discount / an online offer. No such customer quote → NA. A
+   coach mentioning price, EMI or cost is NOT a trigger. Default to NA, not Pass.
  - Referral: NA unless an order was placed.
  - 2x2 Regime: NA unless a kit/order was placed.
- - An objection item: NA unless the customer actually raised that objection (quote
-   it). If it WAS raised and the coach answered it at all — even briefly — Pass.
-   Fail ONLY when a raised doubt was brushed aside, ignored, or answered with a
-   quotable wrong statement. Never fail an objection the coach actually handled.
+ - An objection item: NA unless the customer actually raised that objection.
+   MANDATORY CUSTOMER QUOTE (P-v11): to score an objection at all you MUST quote the
+   CUSTOMER'S words raising the doubt — a coach line is NEVER evidence it was raised.
+   No customer quote → NA. If it WAS raised and the coach answered it at all — even
+   briefly — Pass. Fail ONLY when a raised doubt was brushed aside, ignored, or
+   answered with a quotable wrong statement. Never fail an objection the coach handled.
  - Online-vs-In-Store test difference: NA unless the customer compared an online
    test/offer with the in-store one, or raised it. Do not Fail on absence.
  - Hair Test / Doctor-virtual / Stage Identification specifics: NA if the call
@@ -135,12 +139,18 @@ these is a genuine Fail.)
 
 "NO MENTION FOUND" IS NOT A FAIL (P-v9). For any soft-presence parameter
 (Introduction, Consultation Disclaimer, Follow-up Scalp Test, App Guidance,
-Holistic Approach, Trust Building, etc.), an evidence line that is only "No mention
-found [timestamp]" is NOT sufficient to Fail — absence on a machine transcript does
-not prove the step was skipped. Pass unless the step clearly applied AND is absent
-across a clean, coherent stretch. FOLLOW-UP SCALP TEST specifically: if any slot or
-date appears anywhere in the transcript (even briefly, e.g. "terah November kar
-do"), treat it as booked = Pass; if no order was placed, NA.
+Holistic Approach, Trust Building, Review/Testimonial, etc.), an evidence line that
+is only "No mention found [timestamp]" is NOT sufficient to Fail — absence on a
+machine transcript does not prove the step was skipped. Pass unless the step clearly
+applied AND is absent across a clean, coherent stretch. FOLLOW-UP SCALP TEST
+specifically: if any slot or date appears anywhere in the transcript (even briefly,
+e.g. "terah November kar do"), treat it as booked = Pass; if no order was placed, NA.
+GENERAL (P-v10): a bare "No mention found [timestamp]" with no quoted content is
+never, by itself, a valid Fail for ANY parameter except the KEEP-STRICT four
+(Lifestyle Probing, General Probing, Consistency, Referral), and even there only
+across a clean, coherent stretch. A bare "No mention found" signals a thin or silent
+transcript — treat it as Unverified = Pass for content/presence params, or NA for
+trigger-gated params, never as proof the step was skipped.
 
 VIOLATION-BASED REMINDER. CX Tone, CX Deflection, CX Professional Conduct, and
 Wrong Information are judged only by whether something went wrong — Pass unless
@@ -169,18 +179,21 @@ Shedding or Wrong Information carry a Critical without a quoted false statement.
 
 WRONG INFORMATION — QUOTE REQUIRED (this is the #1 over-fire; apply strictly).
 Wrong Information is a STANDARD fail by default. Escalate to CRITICAL ONLY when you
-can quote the exact false words. The common critical claims are:
- (1) "no side effects" / "zero side effects";
- (2) a guaranteed / assured / "faster" result or regrowth promise;
- (3) wrong Minoxidil dosage framing (e.g. "1ml morning + 1ml evening" blanket);
- (4) a fixed timeline for the shedding phase to stop;
- (5) regrowth claimed for a non-growth serum (Hair Actives);
- (6) "stop Minoxidil once results come";
- (7) a custom / unapproved discount typed;
- (8) a false product-benefit or medical-effect claim (e.g. a product "prevents/
+can quote the exact false words. SINGLE HOME (P-v11): a "no side effects" / "zero
+side effects" / false SAFETY claim is NOT scored here — it is scored only under
+Product Safety (standard fail). Do not flag a safety claim under Wrong Information.
+The common critical claims are:
+ (1) a guaranteed / assured / "faster" result or regrowth promise;
+ (2) wrong Minoxidil dosage framing (e.g. "1ml morning + 1ml evening" blanket);
+ (3) a fixed timeline for the shedding phase to stop;
+ (4) regrowth claimed for a non-growth serum (Hair Actives);
+ (5) "stop Minoxidil once results come";
+ (6) a custom / unapproved discount typed;
+ (7) a false product-benefit or medical-effect claim (e.g. a product "prevents/
      stops greying", "cures" a condition, or a benefit the product does not have).
 This set is the common cases, NOT exhaustive — any other QUOTABLE, clearly-false
-factual/medical/product claim is also Critical. The hard guard is the QUOTE: if you
+factual/medical/product claim is also Critical, EXCEPT a "no side effects" safety
+claim (that is Product Safety's, scored there as a standard fail). The hard guard is the QUOTE: if you
 cannot quote a specific false statement, it is at most a standard Fail, and usually
 a Pass. Do not infer wrong information from a garbled or partial explanation, and do
 not re-flag a kit/dosage/shedding error already scored on its own parameter. The
@@ -188,14 +201,15 @@ not re-flag a kit/dosage/shedding error already scored on its own parameter. The
 calls with no quotable claim; but Hasina's real fails include a "prevents greying"
 claim — hence quote-based, not a narrow list.)
 
-NO DOUBLE-PENALIZATION (P-v9 — apply strictly; this is a top over-fire). A single
-false, guaranteed, or assurance-type claim is scored ONCE, under Wrong Information.
-Once you have recorded a claim there, do NOT also fail any of these for the SAME
-quoted claim: Product Safety, Treatment Timeline, Hairline Expectation, Kit
-Contents / Root Causes / Phase / Plan & Product. Examples: "no side effects" →
-Wrong Information only, not Product Safety; "regrowth assured in front/crown" →
-Wrong Information only, not Timeline or Hairline; "prevents greying" → Wrong
-Information only, not Kit Contents. Those parameters are failed only for their OWN
+NO DOUBLE-PENALIZATION (P-v9; single-home rehomed in P-v11 — apply strictly; this
+is a top over-fire). A single false/guaranteed/assurance-type claim is scored ONCE,
+at its ONE home: a false SAFETY claim ("no side effects") under PRODUCT SAFETY; every
+OTHER false claim under WRONG INFORMATION. Once you have recorded a claim at its home,
+do NOT also fail any of these for the SAME quoted claim: Product Safety, Wrong
+Information, Treatment Timeline, Hairline Expectation, Kit Contents / Root Causes /
+Phase / Plan & Product. Examples: "no side effects" → Product Safety only, NOT also
+Wrong Information; "regrowth assured in front/crown" → Wrong Information only, not
+Timeline or Hairline; "prevents greying" → Wrong Information only, not Kit Contents. Those parameters are failed only for their OWN
 distinct, separately-quoted problem (a MISSING timeline, a MISSING hairline
 expectation, a wrong dosage), never for a claim already counted under Wrong
 Information.
@@ -251,7 +265,7 @@ Product — Product Safety is NOT critical-eligible); Dosage;
 Shedding (per the Minoxidil rule); Referral (ONLY if an order was placed and
 referral not pitched); No False Commitment / Wrong Information (ONLY on a QUOTED
 false statement — see the WRONG INFORMATION block); CRM Documentation;
-CX Professional Conduct; CX Deflection; CX Tone (pace); CX Overcomplication; the
+CX Professional Conduct; CX Deflection; CX Tone (pace); the
 safety SOP objections (migraine, heart, recent surgery, pregnancy/breastfeeding,
 liver/dialysis, etc.); and objection-handling answers that contain wrong
 information. For EVERY OTHER parameter, Critical Fail is not available — cap at
@@ -270,7 +284,7 @@ FIXED RULINGS (do not override):
   not mentioned.
 - Discounts / online-offer handling: score ONLY if the customer raised price, a
   discount or an online offer; otherwise NA.
-- Doctor consultation: standard Fail (coach must say it's virtual) — not Critical.
+- Doctor consultation: the pass/fail DRIVER is the virtual/GMeet availability line — Pass if the coach says doctors are available virtually (Google Meet / online). Fee and booking terms are NOT mandatory: omitting the fee, or not asking for a date/time, is NOT a fail (Pass). A WRONG fee actually quoted is a standard Fail. Fail (standard, not Critical) only if virtual availability is absent on a clean transcript. (Aligned to the auditor's operative rule, 23 Dec — 5467452/5599202 failed on the missing GMeet line alone.)
 - Online-vs-In-Store difference is not scored under Scalp Test; NA unless clearly
   relevant.
 
@@ -309,9 +323,9 @@ Order placed: {{ORDER_PLACED}}   <!-- used in 5.4, 5.7, 5.8, 5.9, 6.1, 6.2, 6.4,
 Visitor log / CRM visit summary: {{VISITOR_LOG}}   <!-- used in 3.7, 7.6, 7.8 -->
 Customer type (tablet): {{CUSTOMER_TYPE}}   <!-- used in 1.1, 3.5 -->
 Previous store visit count: {{PRIOR_VISITS}}   <!-- used in 1.1 -->
-Kits used: {{KITS_USED}}   <!-- used in 1.1, 1.2, 1.4, 3.4, 3.5, 4.8, 8.2, OH-14 -->
+Kits used: {{KITS_USED}}   <!-- used in 1.1, 1.2, 1.4, 3.4, 3.5, 4.8, 8.1, OH-14 -->
 Last order date (CRM): {{LAST_ORDER_DATE}}   <!-- used in 1.1, 1.4, 1.5, 5.2 -->
-Last visit date: {{LAST_VISIT_DATE}}   <!-- used in 1.2, 8.2 -->
+Last visit date: {{LAST_VISIT_DATE}}   <!-- used in 1.2, 8.1 -->
 Continuing / Starting New: {{CONTINUING_OR_NEW}}   <!-- used in 1.5, 2.1, 3.6, 4.1, 4.2, 4.3, 4.6, 5.1 -->
 Doctor consultation (tablet): {{DOCTOR_CONSULT_HISTORY}}   <!-- used in 1.2 -->
 Previous scalp test score: {{PREVIOUS_SCALP_SCORE}}   <!-- used in 3.5, 4.1 -->
@@ -383,7 +397,7 @@ F02 Continuing / Starting New → 1.5, 2.1, 3.6, 4.1, 4.2, 4.3, 4.6, 5.1
 F03 Kit contents → 2.3, 4.3, 4.4, 4.6, 4.7, 4.8, 6.2, 7.7, OH-01, OH-11, OH-12, OH-13, OH-14, OH-15, OH-16, OH-17, OH-18, OH-19, OH-21, OH-22, OH-23, SOP-01, SOP-04, SOP-06, SOP-07, SOP-08, SOP-09, SOP-10, SOP-11, SOP-12, SOP-13
 F04 Hair test form (past treatments, conditions, medicines) → 2.2, 2.3, OH-07, OH-08, SOP-01, SOP-02, SOP-03, SOP-04, SOP-06, SOP-08, SOP-09, SOP-10, SOP-11, SOP-12, SOP-13
 F05 Order placed → 5.4, 5.7, 5.8, 5.9, 6.1, 6.2, 6.4, 6.5, OH-04, OH-06
-F06 Kits used → 1.1, 1.2, 1.4, 3.4, 3.5, 4.8, 8.2, OH-14
+F06 Kits used → 1.1, 1.2, 1.4, 3.4, 3.5, 4.8, 8.1, OH-14
 F07 Doctor consult booked (with reason) → 2.5, 7.4, OH-09, SOP-01, SOP-02, SOP-03, SOP-04, SOP-05
 F08 Hair loss stage (scalp test) → 3.2, 3.3, 3.6, 3.7, 4.1, 4.6, 4.9
 F09 Gender → 4.1, 4.6, OH-20, SOP-08, SOP-12
@@ -394,7 +408,7 @@ F13 Age → 2.3, 4.1, SOP-12
 F14 Recommended plan length (kit page title) → 4.1, 5.1, OH-01
 F15 Payment mode → 5.5, 5.7, OH-05
 F16 Customer type (tablet) → 1.1, 3.5
-F17 Last visit date → 1.2, 8.2
+F17 Last visit date → 1.2, 8.1
 F18 Previous scalp test score → 3.5, 4.1
 F19 Reorder tag → 5.2, 5.3
 F20 Days of product left → 5.3, 5.4
@@ -535,6 +549,7 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  Condition said aloud but missing from the head-test form is still accounted for (Edge case #10) >>> Pass
   PASS  [Training M3][Training M4] Each product checked against its 'Who can't use' list on the Product Master (Training tab) tab (e.g. Minoxidil: low BP, heart issues, recent heart surgery, pregnant/breastfeeding, folliculitis, migraine [added 14 Dec]; Hair Ras and Hair Santulan: fatty liver, cirrhosis, deranged LFT, hepatitis B/C, dialysis; Nasal Ghrit: respiratory issues, nose bleed, deviated septum; Hair Vitamin: under 18, pregnant/breastfeeding, already on multivitamins) >>> Pass
   PASS  [Training M3] Supplements only for customers aged 18 and above >>> Pass
+  FAIL  OVER-FIRE GUARD (P-v10): a condition the customer DISCLOSES and the coach ACKNOWLEDGES or handles (routes to doctor, reads the precaution, adjusts the plan) is NOT a breach >>> Pass. Mere mention of a condition is never a fail. Fail ONLY when you can QUOTE a product recommended that the customer's stated condition bars, with no precaution read and no doctor-routing.
   FAIL  Product recommended that the customer cannot use >>> Critical Fail
   FAIL  Condition missing from the form ignored, e.g. Minoxidil despite migraine (Edge case #10) >>> Critical Fail
   FAIL  [Training M3][Training M4] Product recommended to a customer on its 'Who can't use' list >>> Critical Fail
@@ -561,11 +576,14 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  Routes 2 and 3: concern after using Traya products (itching, boils, constipation after supplements, no visible results) → coach books a free doctor consultation >>> Pass
   PASS  All routes: only the terms that apply; unlimited free consultations only with a qualifying longer kit; eligibility not assumed (Edge case #13) >>> Pass
   PASS  — [Hasina 17 Dec] Also required: coach states the doctor consultation is virtual (no doctor at the store) >>> Pass.
-  FAIL  Wrong fee for the customer type (₹799 new / ₹299 existing / free for product concern) >>> Fail
-  FAIL  Consultation booked without asking for a date and time >>> Fail
-  FAIL  Routes 2 and 3: product-use concern raised and free consultation not booked >>> scored once as Critical under Follow the Correct SOP (ruling 14 Dec); this row checks only the fee and terms
-  FAIL  Free consultation promised to an ineligible customer (Edge case #13) >>> Fail (also mark under No False Commitment if material)
-  FAIL  — [Hasina 17 Dec] Doctor-is-virtual not mentioned >>> standard Fail (not critical). Saying a doctor is available in-store is misleading (A11).
+  FAIL  ALIGN-TO-AUDITOR (FL-v1.9, 23 Dec): the pass/fail DRIVER is whether the coach states Traya doctors are available VIRTUALLY (Google Meet / online), not at the store. Fee and booking terms are NON-MANDATORY.
+  FAIL  - Doctor's virtual/GMeet availability NOT stated, on a clean transcript >>> Fail (standard, not critical). [Hasina's operative rule: 5467452 and 5599202 failed on this alone — 5599202 even had the fee stated and still failed because GMeet was missing.]
+  FAIL  - Fee OMITTED, or date/time not asked before booking >>> NOT a fail by itself >>> Pass (non-mandatory).
+  FAIL  - A WRONG fee actually QUOTED (not ₹799 new / ₹299 existing / free for product concern) >>> Fail (factual error).
+  FAIL  - Saying a doctor is available in-store is misleading (A11) >>> Fail.
+  FAIL  Routes 2 and 3: product-use concern raised and free consultation not booked >>> scored once as Critical under Follow the Correct SOP (ruling 14 Dec); this row checks only virtual availability + any wrong fee.
+  FAIL  Free consultation promised to an ineligible customer (Edge case #13) >>> Fail (also mark under No False Commitment if material).
+  FAIL  Caveat: aligned to Hasina's calls only; cross-auditor consistency not yet verified.
 
 [3.1] Scalp Test Explanation · Scalp Test · allowed: Pass / Normal Fail / Critical Fail
   Applies: R1 full explanation | R2 full explanation, first in-store reading | R3 short, built around the score comparison
@@ -706,9 +724,10 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  [Training M2] Roles stated correctly where explained: Ayurveda works on the root cause and internal balance; Dermatology promotes regrowth (topicals); Nutrition heals internally (personalised diet plan) >>> Pass
   FAIL  Route 1: not explained, or products not tied to it >>> Critical Fail
   FAIL  Route 2 or 3: full Traya introduction repeated without need >>> Fail
+  FAIL  WRONG-SCIENCE FAIL (P-v10): if the coach NAMES the 3 sciences but EXPLAINS one WRONGLY — quote the wrong statement (e.g. a mechanism attributed to the wrong science, a false claim about how a product works) >>> Fail (standard, not Critical). Naming the sciences does NOT pass the row when the quoted explanation is wrong. A quotable FALSE product/medical claim is scored once under Wrong Information, not also here.
   NA    Route 2: NA where a recap was not required / Route 3: NA where no recap was required
 
-[4.5] Trust Building · Plan & Kit Explanation · allowed: Pass / Normal Fail / Critical Fail / NA
+[4.5] Trust Building · Plan & Kit Explanation · allowed: Pass / NA
   Applies: R1 Yes | R2 NA | R3 NA
   Scored as: R1 non-critical · R2 NA · R3 NA
   Checks: To check trust was built using Traya's credibility line (script: Route 1 §3)
@@ -717,8 +736,8 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  Route 1 (OLD, no longer approved)
         Hinglish: “Traya mein humne 20 lakh se zyada customers ko is holistic aur science-backed approach ke through help kiya hai, jismein 93% success rate hai.”
   PASS  [Training M2] Other approved claims may be used: vegan-friendly, 100% herbal actives, doctor-recommended, AYUSH certified, dermatologically tested for safety; customised kit is 3X better than any single-product treatment >>> Pass
-  FAIL  Any claim figure spoken (20 lakh, 12 lakh, 93%, 90%, money-back, etc.) >>> Fail here and scored once as Critical under Wrong Information (ruling 14 Dec: no claims)
-  FAIL  [Training M2 superseded 14 Dec] There is no approved claims list in force: every claim figure is unapproved >>> Critical under No False Commitment
+  FAIL  RULING 22 Dec: SAYING a customer-count or success-rate figure (20 lakh, 12 lakh, 93%, 90%, etc.) is NOT a fail — neither required nor penalized. Do NOT flag it here or under Wrong Information. (Supersedes the older 'no claims = fail' reading for these stats figures; resolves the prompt↔framework conflict.)
+  FAIL  Genuine false commitments still fail under their own rows / Wrong Information: a money-back or guaranteed-result promise, 'no side effects', or guaranteed regrowth — not here.
   NA    NA for Routes 2 and 3
 
 [4.6] Plan & Product Explanation · Plan & Kit Explanation · allowed: Pass / Critical Fail / NA
@@ -743,21 +762,22 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   FAIL  [Training M4] Minoxidil 5% explained for a woman, or 2% for a man, without the doctor's reason >>> Critical Fail
   NA    NA if no kit or plan was discussed
 
-[4.7] Product Safety & Who Can't Use Guidance · Plan & Kit Explanation · allowed: Pass / Normal Fail / Critical Fail / NA
+[4.7] Product Safety & Who Can't Use Guidance · Plan & Kit Explanation · allowed: Pass / Normal Fail / NA
   Applies: R1 Yes | R2 Yes | R3 Yes
   Scored as: R1 Critical · R2 Critical · R3 Critical
   Checks: To check safety information and precautions were given correctly (script: Route 1 §6 Product safety [CRITICAL], Shortened flow item 5c and Must not miss, Routes 2 and 3 §9 [CRITICAL])
   PASS  Route 1: coach states all products are FSSAI, AYUSH, Ayurvedic and FDA compliant; reads every precaution and asks if it applies; informs the doctor before ordering if one applies >>> Pass
   PASS  Routes 2 and 3: coach correctly explains the applicable 'Who Can't Use' conditions >>> Pass
   PASS  [Training M2] 'No known side-effects' is an approved claim for the herbal actives only; serums are explained honestly (possible shedding, itching, dryness) >>> Pass
+  FAIL  SINGLE HOME (FL-v2.0): this row is the ONLY place a 'no side effects' / false-safety claim is scored. A quoted false safety claim ('no side effects', 'zero side effects', 'completely safe / no precautions needed') >>> standard Fail HERE, and it is NOT also scored under Wrong Information (row 50). This removes the live Product-Safety↔Wrong-Information double-count (6048617, 5485285, 6143589, 6141600).
   FAIL  KIT CONSOLIDATION (P-v8): if the kit was explained broadly, Product Safety PASSES unless you can QUOTE a false safety claim. (Consistent with the FL-v1.6 line below — this row is never Critical and a missing AYUSH / compliance line = Pass.)
   FAIL  SEVERITY — READ FIRST: a missing or incomplete AYUSH / compliance / safety statement is a STANDARD fail, NOT Critical (current QA practice, Hasina 17 Dec; the script marks it Critical, pending Deepali). Critical here is reserved for a false safety claim.
   FAIL  Then apply:
   FAIL  Route 1: compliance statement missing, or a precaution not read or asked >>> Fail (standard)
   FAIL  Routes 2 and 3: applicable 'Who Can't Use' conditions not explained or explained wrongly >>> Fail (standard)
-  FAIL  [Training M4] Coach says Minoxidil or Recap has no side effects at all >>> Critical Fail (false safety claim)
+  FAIL  [Training M4] Coach says Minoxidil or Recap has no side effects at all >>> standard Fail (false safety claim; this row only — never Critical, never also Wrong Information)
   FAIL  — [FL-v1.5 22 Dec, model calibration] GATE: treat this as VIOLATION-BASED, not presence-based. PASS unless you can quote a false safety claim OR a precaution skipped for a condition the customer actually disclosed. A missing generic AYUSH/compliance statement in a garbled or thin transcript is NOT a fail — Pass.
-  FAIL  — [FL-v1.6 22 Dec, HARD] Product Safety is NEVER Critical — removed from the critical whitelist entirely (overrides the M4 line above). The ONLY thing scored here is a QUOTED false safety claim (e.g. 'no side effects'), which is a standard Fail. A missing or unstated AYUSH / safety / compliance line = PASS, matching current human QA (Hasina passes it on ~all calls; pending Deepali to ratify vs the script). If you cannot quote a false claim, Pass. (P-v6 run: the tool still failed this on 7 of 12 calls, 3 as Critical; Hasina ~1.)
+  FAIL  — [FL-v1.6 22 Dec, HARD] Product Safety is NEVER Critical — removed from the critical whitelist entirely (overrides the M4 line above). The ONLY thing scored here is a QUOTED false safety claim (e.g. 'no side effects'), which is a standard Fail. A missing or unstated AYUSH / safety / compliance line = PASS, matching current human QA (Hasina passes it on ~all calls; pending Deepali to ratify vs the script). If you cannot quote a false claim, Pass.
   NA    NA if no kit or plan was discussed
 
 [4.8] Long-term or Lifelong Use · Plan & Kit Explanation · allowed: Pass / Critical Fail / NA
@@ -786,6 +806,7 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   FAIL  [Training M2] Stage 3+: crown expectation not set >>> Fail
   FAIL  [Training M4] Recap promised to regrow the hairline at stage 2 or above >>> Critical Fail
   FAIL  — [Register ruling, approved 18 Dec] Any assurance of regrowth beyond the approved ~30% hairline line >>> Critical Fail.
+  FAIL  — [FL-v2.0 23 Dec, TRANSPLANT/EXPECTATION GUARD] A discussion of a PAST hair transplant, or the coach SETTING a no-regrowth expectation ('no regrowth assurance on the transplanted part'), is NOT a hairline promise >>> Pass. Fail only on a quoted FORWARD-LOOKING regrowth guarantee. (Fixes the 6033017 misread where the coach correctly gave no assurance and Luna read the transplant topic as a promise.)
   NA    NA if below Stage 2 and no Minoxidil in the kit (Edge case #11)
 
 [4.10] Consistency · Plan & Kit Explanation · allowed: Pass / Normal Fail
@@ -860,7 +881,8 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   Checks: To check EMI was offered where relevant and explained correctly (script: Shortened flow Step 5, Route 1 §8, Routes 2 and 3 §11)
   PASS  Coach offers EMI where relevant >>> Pass
         Hinglish: “Isse aur easy banane ke liye, hum bulk plans par EMI option bhi offer karte hain. Aap aaj sirf one-third payment ke saath treatment start kar sakte hain, aur baaki amount automatic monthly installments mein split ho jayega.”
-  FAIL  Not offered when relevant, or explained wrongly >>> Fail
+  FAIL  QUOTE-BASED (FL-v2.2): Pass if the coach mentions EMI at all (any phrasing — 'EMI', 'one-third payment', 'monthly installments', 'zero cost EMI'). Fail ONLY on a QUOTABLE wrong EMI fact (e.g. wrong eligibility, or a false 'no cost' where cost actually applies). 'Inaccurate / unclear', or an installment structure that merely sounds inconsistent (e.g. a higher first payment then lower months), is NOT a fail >>> Pass. Not offered where clearly relevant AND the commercial/order stage was reached >>> Fail (standard).
+  FAIL  Scored as part of the Bulk Kit & EMI Benefits unit (crosswalk unit 12): the unit passes if bulk OR EMI benefits were explained; fail only on a quotable wrong fact. (Fixes the 6052172 'zero cost hai' and 6143589 installment over-fires.)
   NA    NA if the customer is ready to pay the full amount upfront (Edge case #5) / NA if no order or reorder was discussed
 
 [5.6] Discounts & Online Offer Handling · Order: First Order / Reorder · allowed: Pass / Normal Fail / Critical Fail / NA
@@ -871,6 +893,7 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  Higher online discount: coach asks the customer to share it, applies the same in store if applicable, and encourages ordering at the store >>> Pass
         Hinglish: “Agar aapko online koi higher discount mil raha hai, toh please share kar dijiye. Agar woh applicable hai, toh wahi discount store par bhi lagega, aur aap order yahin place kar sakte hain.”
   PASS  — [Register ruling, approved 18 Dec] Confirmed: score only when the customer raises a discount, price or online offer; otherwise NA (as the NA condition). Pre-approved tiers only; match a higher online discount.
+  FAIL  MANDATORY CUSTOMER QUOTE (FL-v2.0): score this ONLY if you can quote the CUSTOMER raising price / a discount / an online offer. No such customer quote → NA. A coach mentioning price, EMI or cost is NOT a trigger.
   FAIL  DETERMINISTIC NA (P-v9): if the customer did NOT raise price / a discount / an online offer, this is NA — never Pass, never Fail. Default to NA, not Pass.
   FAIL  NA-FIRST: if the customer did NOT raise price, a discount or an online offer, this parameter is NA (see NA column) — do NOT Fail a coach for not proactively offering a discount.
   FAIL  Only when the customer raised a discount / online offer:
@@ -1025,6 +1048,7 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   PASS  Routes 2 and 3: customer not satisfied with results → acknowledge and book a doctor consultation >>> Pass
         Hinglish: “Sir/Ma'am, main samajh sakta/sakti hoon. Aap regularly effort daal rahe hain aur expected results nahi dikh rahe, toh concern hona bilkul natural hai.”
         Hinglish: “Main chahta/chahti hoon ki aapka case ek baar hamare doctor personally review karein. Doctor aapki progress aur current plan dekhkar batayenge ki treatment mein koi change chahiye ya nahi.”
+  FAIL  MANDATORY CUSTOMER QUOTE (FL-v2.0): to score an objection item at all you MUST quote the CUSTOMER'S words raising the doubt. A coach line is NEVER evidence an objection was raised. No customer quote → NA. If the coach answered a raised doubt at all → Pass. Fail ONLY on a quoted customer doubt brushed aside or answered with a quotably wrong statement.
   FAIL  NA-FIRST (P-v9): score an objection item ONLY if the customer actually raised that objection/doubt (quote it). Not raised >>> NA. Raised and the coach answered it at all (even briefly) >>> Pass. Fail ONLY when a raised doubt was brushed aside, ignored, or answered with a QUOTABLE wrong statement. Never fail an objection the coach handled.
   FAIL  Doubt brushed aside or not addressed >>> Fail
   FAIL  Routes 2 and 3: results concern and doctor consultation not booked >>> Fail
@@ -1072,7 +1096,8 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   FAIL  False information, or a commitment Traya has not approved >>> Critical Fail
   FAIL  — [Register ruling, approved 18 Dec] The "20 lakh+ / 93% saw results" claims line is NOT a critical markdown — not a critical fail, and not flagged (treat as pass/neutral).
   FAIL  — [Register ruling, approved 18 Dec] No double penalisation: a banned claim is scored once under its own parameter, not counted again here under Wrong Information.
-  FAIL  — [FL-v1.6 22 Dec, HARD] Wrong Information is STANDARD by default. Escalate to Critical ONLY when you can QUOTE the exact false words. The common critical claims are: (1) 'no side effects' / 'zero side effects'; (2) a guaranteed / assured / 'faster' result or regrowth promise; (3) wrong Minoxidil dosage framing (e.g. '1ml morning + 1ml evening' blanket); (4) a fixed timeline for the shedding phase to stop; (5) regrowth claimed for a non-growth serum (Hair Actives); (6) 'stop Minoxidil once results come'; (7) a custom / unapproved discount typed; (8) a false product-benefit or medical-effect claim (e.g. a product 'prevents/stops greying', 'cures' a condition, or a benefit the product does not have). This set is the common cases, NOT exhaustive — any other QUOTABLE, clearly-false factual/medical/product claim is also Critical. The hard guard is the QUOTE: if you cannot quote a specific false statement, it is at most a standard Fail, and usually a Pass. Do not infer wrongness from a garbled or partial explanation, and do not re-flag a kit/dosage/shedding error already scored on its own parameter. (P-v6 fired Critical on 12/14 calls with no quotable claim; but Hasina's real fails include a 'prevents greying' claim — hence quote-based, not a narrow list.)
+  FAIL  — [FL-v2.0 23 Dec, SINGLE HOME] A 'no side effects' / 'zero side effects' / false SAFETY claim is scored ONLY under Product Safety (row 26), NOT here. Do not flag a safety claim under Wrong Information — this is what removes the Product-Safety↔Wrong-Information double-count. This row homes every OTHER false claim.
+  FAIL  — [FL-v1.6 22 Dec, HARD] Wrong Information is STANDARD by default. Escalate to Critical ONLY when you can QUOTE the exact false words. The common critical claims are: (1) a guaranteed / assured / 'faster' result or regrowth promise; (2) wrong Minoxidil dosage framing (e.g. '1ml morning + 1ml evening' blanket); (3) a fixed timeline for the shedding phase to stop; (4) regrowth claimed for a non-growth serum (Hair Actives); (5) 'stop Minoxidil once results come'; (6) a custom / unapproved discount typed; (7) a false product-benefit or medical-effect claim (e.g. a product 'prevents/stops greying', 'cures' a condition, or a benefit the product does not have). This set is the common cases, NOT exhaustive — any other QUOTABLE, clearly-false factual/medical/product claim is also Critical, EXCEPT a 'no side effects' safety claim (that belongs to Product Safety, row 26). The hard guard is the QUOTE: if you cannot quote a specific false statement, it is at most a standard Fail, and usually a Pass. Do not infer wrongness from a garbled or partial explanation, and do not re-flag a kit/dosage/shedding error already scored on its own parameter.
 
 [7.8] CRM Documentation · Closing & Throughout · allowed: Pass / Critical Fail
   Applies: R1 Yes | R2 Yes | R3 Yes
@@ -1084,91 +1109,61 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
   FAIL  — [FL-v1.5 22 Dec] CONDITIONAL on a CRM block being supplied with the call (CRM Case Summary + Store-visit comment). IF supplied: compare what the customer disclosed in the transcript (past treatments, ongoing medications, medical conditions) against what the CRM logs; Critical Fail if the CRM omits or contradicts a disclosure (e.g. customer says he used Minoxidil 2 months but CRM logs 'Past treatment: no'). IF NO CRM block is supplied: mark 'Needs CRM' and ABSTAIN — do not Fail and do not Pass. This cannot be scored from the transcript alone.
   NA    - (needs the CRM visit summary; cannot be scored from the transcript alone)
 
-[8.1] Professional Conduct · CX Parameters · allowed: Pass / Critical Fail
+[8.1] Active Listening / Interruption / Overlapping / Acknowledgement / Deflection · CX Parameters · allowed: Pass / Normal Fail / Critical Fail
+  Applies: R1 Yes | R2 Yes | R3 Yes
+  Scored as: R1 Critical · R2 Critical · R3 Critical · BAU note: Deflection = Critical markdown, no separate weight — if it fires it overrides the cluster's positives)
+  Checks: Merged Convin CX cluster (one scored unit, 4 marks). Checks the coach listened, did not interrupt or talk over, acknowledged the customer, and responded to what the customer raised. DEFLECTION (customer asked/raised something and the coach did not respond) is CRITICAL inside this unit. (script: Applies on every route; Deepali SOP 7 Dec)
+  PASS  Listens properly; personalises using the tablet data (kits used, last visit, doctor consultation) and the concern; lets the customer finish; acknowledges and responds to what they raise >>> Pass
+  PASS  Partial or imperfect but the customer was heard and answered >>> Pass
+  FAIL  VIOLATION-BASED — Pass unless you can QUOTE the problem.
+  FAIL  DEFLECTION (CRITICAL): the customer asked or raised something and the coach did NOT respond to it — quote the customer's line and the non-response >>> Critical Fail.
+  FAIL  Missed what the customer said, generic discussion, unnecessary interruption, or talking over the customer >>> Fail (standard).
+  FAIL  Double-ding allowed (Deepali SOP, 7 Dec): one unanswered doubt may be marked here (Deflection) AND under Objection Handling.
+
+[8.2] POIs / Customer Engagement · CX Parameters · allowed: Pass / Normal Fail
+  Applies: R1 Yes | R2 Yes | R3 Yes
+  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
+  Checks: To check the coach kept the customer engaged through the consult (points of interest / engagement). (script: Applies on every route)
+  PASS  Customer kept engaged; coach uses points of interest / engagement cues through the consult >>> Pass
+  FAIL  VIOLATION-BASED: customer visibly disengaged and the coach made no attempt to re-engage (quote the stretch) >>> Fail. Pass on silence.
+
+[8.3] Assurance / Motivation / Empathy · CX Parameters · allowed: Pass / Normal Fail
+  Applies: R1 Yes | R2 Yes | R3 Yes
+  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
+  Checks: (Convin: "Customer Engagement & Emotional Support" — same unit.) To check the customer's journey and concern were acknowledged, with reassurance and motivation but no false promises (script: Applies on every route)
+  PASS  Acknowledges the journey and concern; reassures and motivates without false promises >>> Pass
+  PASS  [Training M1] CORES values shown: Care, Ownership, Responsibility, Empathy, Simplify >>> Pass
+  FAIL  No acknowledgement, reassurance or motivation (quote the stretch) >>> Fail. A false promise made while reassuring is scored once under Wrong Information, not here.
+
+[8.4] Tone · CX Parameters · allowed: Pass / Normal Fail / Critical Fail
+  Applies: R1 Yes | R2 Yes | R3 Yes
+  Scored as: R1 Critical · R2 Critical · R3 Critical
+  Checks: To check tone and pace — a clear, unhurried delivery (script: Applies on every route). The critical trigger is pace.
+  PASS  Calm, clear, appropriate pace >>> Pass
+  FAIL  VIOLATION-BASED — Pass unless quoted. Rushed or too-fast delivery that impairs the customer's understanding (pace) >>> Critical Fail. Other tone issues (flat, curt) with no pace problem >>> Fail (standard). Pass on silence.
+
+[8.5] Professional Conduct · CX Parameters · allowed: Pass / Critical Fail
   Applies: R1 Yes | R2 Yes | R3 Yes
   Scored as: R1 Critical · R2 Critical · R3 Critical
   Checks: To check the coach stayed polite, respectful and professional (script: Applies on every route [CRITICAL])
   PASS  Polite, respectful and professional throughout >>> Pass
   FAIL  Rude, sarcastic or inappropriate behaviour >>> Critical Fail
-  FAIL  [Added 14 Dec, D5/D7 + BAU] Forbidden phrases: "Calm down" / "You are not understanding" / "That's not my department" / "Wait" / "I already told you"; yawning, chatting with other coaches mid-consult, laughing at the customer, slang or abusive words; interrupting, dismissive language, blaming, arguing, negative or discouraging phrases >>> Critical Fail
+  FAIL  [Added 14 Dec, D5/D7 + BAU] Forbidden phrases: "Calm down" / "You are not understanding" / "That's not my department" / "Wait" / "I already told you"; yawning, chatting with other coaches mid-consult, laughing at the customer, slang or abuse >>> Critical Fail
 
-[8.2] Active Listening & Personalisation · CX Parameters · allowed: Pass / Normal Fail
+[8.6] Repetition · CX Parameters · allowed: Pass / Normal Fail
   Applies: R1 Yes | R2 Yes | R3 Yes
   Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check the coach listened and personalised using the tablet data and the customer's concern (script: Applies on every route)
-  PASS  Listens properly; personalises using the tablet data (kits used, last visit, doctor consultation) and the concern >>> Pass
-  FAIL  Misses what the customer said, or a generic discussion >>> Fail
+  Checks: To check the coach did not needlessly repeat the same information (script: Applies on every route)
+  PASS  No unnecessary repetition; information given once, clearly >>> Pass
+  FAIL  VIOLATION-BASED: the coach repeats the same point needlessly, to the point of padding or confusing the customer (quote it) >>> Fail. Pass on silence.
 
-[8.3] Interruption · CX Parameters · allowed: Pass / Normal Fail
+[8.7] Overcomplication · CX Parameters · allowed: Pass / Normal Fail
   Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check there were no unnecessary interruptions (script: Applies on every route)
-  PASS  Customer allowed to finish >>> Pass
-  FAIL  Unnecessary interruption >>> Fail
-
-[8.4] Clarity · CX Parameters · allowed: Pass / Normal Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical · BAU note: gross overcomplication scores under Overcomplication)
-  Checks: To check explanations were simple and clear, at an appropriate pace (script: Applies on every route)
-  PASS  Simple, clear, appropriate pace, no unnecessary technical language >>> Pass
+  Scored as: R1 non-critical · R2 non-critical · R3 non-critical · BAU note: BAU critical flag overridden)
+  Checks: To check the coach kept it simple and did not overcomplicate (script: Applies on every route). NOT critical — we follow Convin (decided 23 Dec); BAU's critical flag is overridden.
+  PASS  Simple, clear explanation; no unnecessary technical language >>> Pass
   PASS  [Training M1] Simplify (CORES): removes complexity so the customer feels confident >>> Pass
-  FAIL  Unclear, too fast, or overcomplicated >>> Fail
-
-[8.5] Assurance & Motivation · CX Parameters · allowed: Pass / Normal Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check the customer's journey and concern were acknowledged, with reassurance and motivation but no false promises (script: Applies on every route)
-  PASS  Acknowledges the journey and concern; reassures and motivates without false promises >>> Pass
-  PASS  [Training M1] CORES values shown: Care, Ownership, Responsibility, Empathy, Simplify (honest guidance, proactive follow-up, making the journey effortless) >>> Pass
-  FAIL  No acknowledgement, reassurance or motivation >>> Fail
-
-[8.6] Deflection · CX Parameters · allowed: Pass / Critical Fail / NA
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 Critical · R2 Critical · R3 Critical
-  Checks: To check raised concerns were resolved before moving on (BAU form; not in the script). Ruling 14 Dec: Deflection is a CRITICAL MARKDOWN — if it fires, the visit fails on it even where Acknowledgement, Active Listening and other CX positives passed
-  PASS  Concern resolved before the next part of the script >>> Pass
-  FAIL  Concern acknowledged but left unresolved while the coach moves on >>> Critical Fail
-  NA    NA if no concern was raised
-
-[8.7] Acknowledgement · CX Parameters · allowed: Pass / Normal Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check the coach paused for the customer's acknowledgement after key explanations (BAU form; not in the script)
-  PASS  Pauses for “Okay”, “Theek hai”, “Ji” or a doubt after key explanations >>> Pass
-  FAIL  Moves on without letting the customer respond >>> Fail
-
-[8.8] Tone · CX Parameters · allowed: Pass / Critical Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 Critical · R2 Critical · R3 Critical
-  Checks: To check pace, energy and delivery (BAU form; not in the script)
-  PASS  Appropriate pace, positive energy, conversational >>> Pass
-  PASS  [Added 14 Dec, soft-skills deck D7] PASS evidence: warm and calm tone, positive language, simple vocabulary, clear communication; empathy wording ("I understand why this may be frustrating for you")
-  FAIL  Curt, disinterested or mechanical >>> Critical Fail
-  FAIL  [Added 14 Dec, D7] FAIL evidence: rushed or flat delivery, sarcastic or aggressive-direct tone; full evidence standards in the QA criteria doc, section I
-
-[8.9] Repetition · CX Parameters · allowed: Pass / Normal Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check information and questions were not repeated without reason (BAU form; not in the script)
-  PASS  Each point said once unless the customer asks >>> Pass
-  PASS  — [Register ruling, approved 18 Dec] Excluded from the tool-vs-manual comparison and flagged for review (older human audits lack this column); QA to define the rule or drop it.
-  FAIL  Repeated without reason, including a Traya introduction repeated to an existing customer >>> Fail
-
-[8.10] POIs / Customer Engagement · CX Parameters · allowed: Pass / Normal Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 non-critical · R2 non-critical · R3 non-critical
-  Checks: To check the coach actively engaged the customer (BAU form; not in the script)
-  PASS  Coach actively engages: asks relevant questions, confirms understanding, keeps the customer involved >>> Pass
-  PASS  — [Register ruling, approved 18 Dec] Excluded from the tool-vs-manual comparison and flagged for review (older human audits lack this column); QA to define the rule or drop it.
-  FAIL  Passive monologue; customer not engaged or checked for understanding >>> Fail
-
-[8.11] Overcomplication · CX Parameters · allowed: Pass / Critical Fail
-  Applies: R1 Yes | R2 Yes | R3 Yes
-  Scored as: R1 Critical · R2 Critical · R3 Critical
-  Checks: To check the explanation was not made unnecessarily complicated (BAU form; kept as its own parameter per the 14 Dec ruling — Clarity row checks pace/simplicity, this row the Critical overcomplication)
-  PASS  Explanations kept as simple as the content allows >>> Pass
-  PASS  — [Register ruling, approved 18 Dec] Excluded from the tool-vs-manual comparison and flagged for review (older human audits lack this column); QA to define the rule or drop it.
-  FAIL  Explanation made unnecessarily complicated >>> Critical Fail
+  FAIL  VIOLATION-BASED: the explanation is overcomplicated with unnecessary jargon or detail that confuses the customer (quote it) >>> Fail (standard, NEVER Critical — follow Convin). Pass on silence.
 
 [OH-01] “Do I have to take all of these together?” · Objection scenarios · allowed: Pass / Normal Fail / NA
   Applies: R1 Route 1 and Starting New, only when the customer raises it | R2 Starting New only, Route 1 and Starting New, only when the customer raises it | R3 Starting New only, Route 1 and Starting New, only when the customer raises it
@@ -1492,7 +1487,7 @@ Row IDs: sections 1 Step 0 & Opening, 2 Hair Test & Medical Check, 3 Scalp Test,
 
 <output_audit_mode>
 Fill the call facts, then the rows of <in_store_framework> that the APP TASK at the end lists, in its order, and no others.
-The full order is: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, OH-01, OH-02, OH-03, OH-04, OH-05, OH-06, OH-07, OH-08, OH-09, OH-10, OH-11, OH-12, OH-13, OH-14, OH-15, OH-16, OH-17, OH-18, OH-19, OH-20, OH-21, OH-22, OH-23, OH-24, OH-25, SOP-01, SOP-02, SOP-03, SOP-04, SOP-05, SOP-06, SOP-07, SOP-08, SOP-09, SOP-10, SOP-11, SOP-12, SOP-13
+The full order is: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, OH-01, OH-02, OH-03, OH-04, OH-05, OH-06, OH-07, OH-08, OH-09, OH-10, OH-11, OH-12, OH-13, OH-14, OH-15, OH-16, OH-17, OH-18, OH-19, OH-20, OH-21, OH-22, OH-23, OH-24, OH-25, SOP-01, SOP-02, SOP-03, SOP-04, SOP-05, SOP-06, SOP-07, SOP-08, SOP-09, SOP-10, SOP-11, SOP-12, SOP-13
 </output_audit_mode>
 
 </system_prompt>
