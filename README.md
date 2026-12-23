@@ -113,6 +113,10 @@ The current scoring guide is **P-v13** (23 Dec), paired with the framework sheet
 - an NA row gives the NA condition that was met.
 - the guide's one-critical-per-block check is also applied by the dashboard after each fill: if GPT gives two criticals in one block (a line of the route's form), the one it was most confident about stays critical and the others become Normal Fail, marked for review and listed under the call's transcript issues.
 
+## Token use
+
+Every GPT request prints its tokens in the server window (`Tokens (audit): input … (cached …) · output … (reasoning …)`) and adds a line to `data/usage.jsonl`. A 36-minute call (5485285) measured on 23 Dec: segmentation 24 requests, 82k input (54k cached) and 51k output tokens; filling the rubric 2 requests, 100k input and 6k output tokens; about $0.10 in all at GPT-5.6 Luna's API prices.
+
 ## Repository layout
 
 | Path | What it is |

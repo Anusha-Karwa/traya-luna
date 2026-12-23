@@ -219,6 +219,25 @@ def framework_label():
     return f"framework: {FRAMEWORK['source']} (sheet not read: {FRAMEWORK['error']})"
 
 
+
+def log_usage(line, asked):
+    """Prints the tokens of one GPT request and appends them to data/usage.jsonl (the last event of the stream carries them)."""
+    try:
+        u = json.loads(line.decode().split("data:", 1)[1])["usage"]
+        if not u:
+            return
+        cached = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+        reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
+        kind = "speakers" if asked and int(asked) < MAX_TOKENS else "audit"
+        rec = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "model": MODEL, "input": u.get("prompt_tokens", 0),
+               "cached": cached, "output": u.get("completion_tokens", 0), "reasoning": reasoning, "cost": u.get("cost")}
+        print(f"Tokens ({kind}): input {rec['input']:,} (cached {cached:,}) · output {rec['output']:,} (reasoning {reasoning:,})"
+              + (f" · ${rec['cost']:.4f}" if rec["cost"] else ""), flush=True)
+        with LOCK, open(DATA / "usage.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    except Exception:
+        pass
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP), **kwargs)
@@ -279,12 +298,13 @@ class Handler(SimpleHTTPRequestHandler):
         except (TypeError, ValueError):
             limit = MAX_TOKENS
         if PROVIDER == "openai":
-            request = {"model": MODEL, "messages": messages, "max_completion_tokens": limit, "stream": True}
+            request = {"model": MODEL, "messages": messages, "max_completion_tokens": limit, "stream": True,
+                       "stream_options": {"include_usage": True}}
             if REASONING and REASONING != "none":
                 request["reasoning_effort"] = REASONING
             headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         else:
-            request = {"model": MODEL, "messages": messages, "max_tokens": limit, "stream": True}
+            request = {"model": MODEL, "messages": messages, "max_tokens": limit, "stream": True, "usage": {"include": True}}
             if REASONING and REASONING != "none":
                 request["reasoning"] = {"effort": REASONING, "exclude": True}
             headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Presale Auto-QA dashboard"}
@@ -308,6 +328,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             with upstream:
                 for line in upstream:
+                    if b'"usage"' in line:
+                        log_usage(line, payload.get("max_tokens"))
                     self.wfile.write(line)
                     if line.strip() == b"":
                         self.wfile.flush()
