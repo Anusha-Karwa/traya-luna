@@ -21,3 +21,6 @@ framework_sheet.txt
 tools/speaker-eval/gold/
 tools/speaker-eval/out/
 tools/speaker-eval/data*/
+
+# local server logs
+srv*.log
