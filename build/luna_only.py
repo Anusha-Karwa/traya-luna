@@ -13,6 +13,8 @@ framework. Those were written for the mentor write-up, not for the dashboard. Th
 import re
 import sys
 
+VERSION = 'Scoring guide P-v13 (23 Dec 2026), paired with framework FL-v2.6'
+
 DROP = ['role', 'calibration_rules', 'precedence', 'how_to_read', 'status_values', 'language_handling',
         'global_audit_rules', 'edge_cases', 'product_science', 'compare_mode', 'behaviour']
 
@@ -35,12 +37,13 @@ def luna_only(prompt):
                     prompt, count=1, flags=re.S)
     prompt = re.sub(r'(<call_variables>\n)<!--.*?-->\n', lambda m: m.group(1) + "<!-- From the framework's DATA INPUTS column and the CRM sheet. UNKNOWN = not supplied. -->\n",
                     prompt, count=1, flags=re.S)
-    # decided by the QA owner (22 Dec): on the "20 lakh+ / 93%" trust line the scoring guide wins over ruling 4 and the rows
-    note = ('DECIDED 22 DEC (overrides R4 and the rows): on the "20 lakh+ / 93%" trust line the scoring guide wins. That line is not a fail on any row '
-            '(Trust Building, No False Commitment / Wrong Information or any other), whatever ruling R4 or a row\'s FAIL line says. '
-            'Other claim figures (12 lakh, 90%, money-back...) are judged as the framework says.\n')
-    if note not in prompt:
-        prompt = prompt.replace('<rulings_14_dec>\n', '<rulings_14_dec>\n' + note, 1)
+    # the scoring guide is the instruction set: where the sheet's rulings, rows or criticality disagree with it, it wins
+    note = ('The scoring guide at the top of this prompt wins wherever a ruling below, a row\'s PASS / FAIL / NA text or its '
+            'criticality disagrees with it.\n')
+    for tag in ('<rulings_14_dec>\n', '<in_store_framework>\n'):
+        if tag + note not in prompt:
+            prompt = prompt.replace(tag, tag + note, 1)
+    prompt = re.sub(r'\A<!-- Prompt P-v5 .*?-->\n', lambda m: '<!-- ' + VERSION + ' -->\n', prompt, count=1)
     prompt = prompt.replace('<system_prompt>\n', '<system_prompt>\n\n' + guide.group(0), 1)
     prompt = re.sub(r'\n{3,}', '\n\n', prompt)
     for tag in DROP:

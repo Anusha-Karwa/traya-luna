@@ -191,7 +191,12 @@ This set is the common cases, NOT exhaustive — any other QUOTABLE, clearly-fal
 factual/medical/product claim is also Critical, EXCEPT a "no side effects" safety
 claim (that is Product Safety's, scored there as a standard fail). The hard guard is the QUOTE: if you
 cannot quote a specific false statement, it is at most a standard Fail, and usually
-a Pass. Do not infer wrong information from a garbled or partial explanation, and do
+a Pass. CLEAN-SPAN GATE (P-v13 — the #1 call-level over-fire; apply BEFORE escalating):
+the quoted false words must come from a CLEAN, coherent stretch of transcript. If the
+lines around the claim are garbled, fragmentary, mis-attributed by speaker, or ASR-noisy,
+you cannot trust that the coach actually said it — do NOT fail (Pass). A claim
+reconstructed from broken text is not a claim. Do not infer wrong information from a
+garbled or partial explanation, and do
 not re-flag a kit/dosage/shedding error already scored on its own parameter. The
 "20 lakh+ / 93%" line is NOT a fail. (P-v6 fired Wrong-Info Critical on 12 of 14
 calls with no quotable claim; but Hasina's real fails include a "prevents greying"
@@ -253,21 +258,58 @@ medication or medical condition that the CRM log omits or contradicts (e.g.
 customer says "using Minoxidil 2 months" but CRM logs "Past treatment: no"). If
 NO CRM block is supplied: mark "Needs CRM" and abstain — do not Fail, do not Pass.
 
-CRITICAL FAIL IS ALLOWED ONLY FOR THESE (Route 1): Past Hair Treatment &
-Medical History; Product Eligibility / Who Can't Use; Scalp Test Explanation;
-Stage Identification; Online-vs-In-Store Test Difference; Treatment Timeline;
-Hairline Expectation; Kit Explanation (Root Causes, Phase Journey, Plan &
-Product — Product Safety is NOT critical-eligible); Dosage;
-Shedding (per the Minoxidil rule); Referral (ONLY if an order was placed and
-referral not pitched); No False Commitment / Wrong Information (ONLY on a QUOTED
-false statement — see the WRONG INFORMATION block); CRM Documentation;
-CX Professional Conduct; CX Deflection; CX Tone (pace); the
-safety SOP objections (migraine, heart, recent surgery, pregnancy/breastfeeding,
-liver/dialysis, etc.); and objection-handling answers that contain wrong
-information. For EVERY OTHER parameter, Critical Fail is not available — cap at
-standard Fail.
+CRITICALITY IS PER BLOCK (P-v12 — aligned to the live Convin form). There are only
+EIGHT critical blocks. A call is zeroed if a block's critical trigger is genuinely
+hit, and EACH BLOCK counts AT MOST ONE critical — never emit two criticals from the
+same block. Every parameter not in a block below caps at standard Fail.
+
+The 8 critical blocks (Route 1 new-cx) and their ONLY triggers:
+ 1. Previous Treatment & Eligibility — critical ONLY if a product is recommended
+    that the customer's disclosed condition bars (quote the condition + product).
+    Covers Past Treatment + Who Can't Use. Mere mention of a condition is NOT it.
+ 2. Scalp & Hair Assessment — critical ONLY if the stage/assessment is wrong and
+    leads to a wrong serum (quote it). Covers Scalp Test + Stage + Online-vs-In-Store.
+ 3. Kit Explanation & Product Guidance — critical ONLY if the kit is materially
+    wrong: wrong/missing products, a wrong Minoxidil dosage (e.g. "1ml morning + 1ml
+    evening" blanket), or Minoxidil shedding entirely omitted on a clean transcript.
+    Covers Root Causes + Phase + Plan&Product + Dosage + Shedding. Product Safety is
+    NOT critical. Broad kit coverage = Pass (see KIT CONSOLIDATION).
+ 4. Correct Expectation Setting — critical in ANY of: (a) a quoted guaranteed/false
+    result or outright hairline/crown regrowth promise; (b) Treatment Timeline
+    COMPLETELY missed — no gradual-results / expectation set at all — on a clean
+    transcript; (c) Hairline (non-female only): coach failed to explain we will
+    MANAGE & MAINTAIN the hairline. GRADED (P-v13): timeline SET but incompletely
+    bifurcated = standard Fail, NOT critical; hairline missing ONLY the "~30% see
+    hairline change" point = standard Fail; FEMALE customer → Hairline = NA. Covers
+    Timeline + Hairline (one critical max).
+ 5. Information & Documentation Accuracy — critical ONLY on a quoted false claim (see
+    the WRONG INFORMATION block) or a CRM documentation mismatch. Covers Wrong
+    Information + Documentation.
+ 6. Referral Program — critical ONLY if an order was placed and referral was not
+    pitched.
+ 7. CX Professional Conduct — critical on rude / inappropriate / forbidden-phrase
+    conduct (quote it).
+ 8. CX Tone — critical ONLY for a pace problem that impairs understanding (quote it).
+
+NOT critical — cap at standard Fail, however tempting: Product Safety, Consistency,
+Lifestyle/General Probing, Holistic, Trust, Doctor Consultation, Hair Test, 2x2,
+Bulk/EMI, Discounts, App, Follow-ups, Follow-up Scalp, Review, Objection Handling,
+and ALL other CX (Active Listening, Interruption, Overlapping, Acknowledgement,
+Deflection, POIs, Assurance, Repetition, Overcomplication). The safety-SOP objection
+checks are critical ONLY as part of block 1 (a contraindicated product actually
+recommended for a quoted disclosed condition) — never on the condition alone.
+
+ONE-PER-BLOCK CHECK before you finalise: group your criticals by block; if any block
+has more than one, keep the single strongest and downgrade the rest to standard.
 
 FIXED RULINGS (do not override):
+- PAST HAIR TREATMENT & WHO-CAN'T-USE over-fire guard (P-v13 — a top call-level
+  over-fire): PASS if the coach asked about or acknowledged past hair-loss treatment /
+  history at all, and PASS when a disclosed condition is merely mentioned or is
+  handled / routed to a doctor. Do NOT fail because a specific probe or follow-up was
+  missing. Standard Fail only on a clean transcript where past-treatment history was
+  never asked at all; Critical only per block 1 (a contraindicated product actually
+  recommended for a quoted disclosed condition).
 - The "20 lakh+ users / 93% saw results" line is NOT a critical fail and is not
   flagged.
 - Trust Building: default PASS. It passes if the coach shows ANY rapport,
@@ -280,7 +322,7 @@ FIXED RULINGS (do not override):
   not mentioned.
 - Discounts / online-offer handling: score ONLY if the customer raised price, a
   discount or an online offer; otherwise NA.
-- Doctor consultation: the pass/fail DRIVER is the virtual/GMeet availability line — Pass if the coach says doctors are available virtually (Google Meet / online). Fee and booking terms are NOT mandatory: omitting the fee, or not asking for a date/time, is NOT a fail (Pass). A WRONG fee actually quoted is a standard Fail. Fail (standard, not Critical) only if virtual availability is absent on a clean transcript. (Aligned to the auditor's operative rule, 23 Dec — 5467452/5599202 failed on the missing GMeet line alone.)
+- Doctor consultation: the pass/fail DRIVER is the virtual/GMeet availability line — Pass if the coach says doctors are available virtually (Google Meet / online). Fee and booking terms are NOT mandatory: omitting the fee, or not asking for a date/time, is NOT a fail (Pass). A WRONG fee actually quoted is a standard Fail. Fail (standard, not Critical) only if virtual availability is absent on a clean transcript.
 - Online-vs-In-Store difference is not scored under Scalp Test; NA unless clearly
   relevant.
 

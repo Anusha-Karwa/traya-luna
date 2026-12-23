@@ -102,9 +102,15 @@ The framework is read from Traya's Google Sheet, so a change made in the sheet i
 
 When the server starts, and whenever the dashboard is reloaded (at most every 30 seconds), it downloads the sheet, builds `prompt.txt` and `rubric.json` from it with `build/build_prompt.py`, and serves those. The dashboard footer shows "framework: Google Sheet, fetched …". If the sheet cannot be read, the server keeps using the last copy it built (in `data/framework/`), or else the copy in `app/`, and the footer says why.
 
-The sheet needs the tabs **FINAL In-Store Framework** (99 checks, same columns), **Rulings 14 Dec** and **How to read**.
+The sheet needs the tabs **FINAL In-Store Framework** (99 checks in the FINAL layout, or 95 in the Luna-adapted layout with an **Internal - Critical & Weightage** tab), **Rulings 14 Dec** and **How to read**.
 
 The **scoring guide** for the model (how strict to be, NA first, when Critical is allowed) is placed at the top of every prompt, above the framework. It comes from a sheet tab called **Luna prompt** if the sheet has one (column A, one line per row), otherwise from `build/luna_prompt.txt`. The BAU forms that give the score out of 100 are kept in `build/bau_forms.json` and do not come from the sheet.
+
+The current scoring guide is **P-v13** (23 Dec), paired with the framework sheet **FL-v2.6**. It is used verbatim. Where the sheet disagrees with it, the build follows the guide:
+- a line in the prompt says the scoring guide wins over the 14 Dec rulings and the rows' PASS / FAIL / NA text;
+- only the guide's 8 critical blocks can be critical: Route Identification (Route 1), Hair Test, Product Safety, Active Listening / Deflection and Overcomplication are scored as non-critical, even where the criticality tab or the BAU forms still mark them critical;
+- every row allows NA ("NA first"), and a row that can be Critical can also be a Normal Fail;
+- an NA row gives the NA condition that was met.
 
 ## Repository layout
 

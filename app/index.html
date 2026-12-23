@@ -326,7 +326,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const YN='sel:UNKNOWN|Yes|No';
 const SEGS=['Route 1','Route 2','Route 3'];
 const LANGS=['Hindi','English','Marathi','Hindi + English','Marathi + English','Marathi + Hindi','Marathi + Hindi + English'];
-const FW='PF2';
+const FW='FL26';
 const FIELDS_BASE=[
 ['Quick','CALL_ID','Call ID','','Filled from the file name'],['Quick','TRANSCRIPT_LANGUAGE','Transcript language','sel:UNKNOWN|'+LANGS.join('|')],
 ['Visit','AUDIT_DATE','Audit date','','YYYY-MM-DD, today if blank'],['Visit','QA_NAME','QA name',''],['Visit','COACH','Coach',''],['Visit','STORE','Store',''],['Visit','CUSTOMER_NAME','Customer name',''],['Visit','VISIT_DURATION','Visit duration (min)','']];
@@ -376,7 +376,7 @@ let PENDING=null;
 let RB=null, PROMPT_DEFAULT='', PROMPT='', db=null, sample=null, downloads=null;
 let S=fresh();
 let RULES={};
-let VERSION='P-v5';let ALLCAL=new Set();
+let VERSION='P-v13';let ALLCAL=new Set();
 let abortCtl=null;
 function fresh(){return{tlines:0,trimmed:null,id:'',file:'',created:0,fw:'',old:false,vars:{},transcript:'',audit:null,latest:null,manual:'',manualRows:null,manualFacts:null,manualSrc:'',cmp:null,log:[],edges:[],ver:null,spk:null,spkErr:''}}
 const ROWDEF=id=>RB?.rows.find(r=>r.id===id);
@@ -710,7 +710,7 @@ Reply with ONE compact JSON object on as few lines as possible (no indentation),
 outcome is one of: Pass, Normal Fail, Critical Fail, NA, Needs CRM (and among the row's allowed outcomes).
 A row you score "Unverified — treat as Pass" is written with outcome "Pass", flag "T", and "Unverified: <what was unreadable>" as its rule field.
 flags: letters, or "" for none: R = needs human review, S = shown on screen only, T = transcript risk.
-A row that is NA is written as just ["id","NA"], nothing else. Leave out empty trailing fields. Keep every text short: the dashboard shows the framework's own conditions next to your answer.${withFacts?`
+A row that is NA is written as ["id","NA","the NA condition that was met, ≤12 words"], nothing else. Leave out empty trailing fields. Keep every text short: the dashboard shows the framework's own conditions next to your answer.${withFacts?`
 "facts" holds all ${RB.facts.length} facts, n = 1…${RB.facts.length}: ${RB.facts.map(f=>f.n+' '+f.fact).join('; ')}.`:''}
 "rows" holds EVERY one of these rows, in this order: ${ids.join(', ')}.`};
 /* compact answer → the dashboard's row objects (older saved audits are already objects) */

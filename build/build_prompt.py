@@ -26,8 +26,10 @@ cw, cwby, seen = [], {}, {}
 if adapted:
     cw = [r for r in wb['Internal - Critical & Weightage'].iter_rows(min_row=2, values_only=True) if any(r)]
     cwby, seen = {}, {}
+    # FL-v2.6 dropped "(CRITICAL)" from some names in the main tab but not in the criticality tab: match without it
+    nocrit = lambda s: re.sub(r'\s*\(CRITICAL[^)]*\)', '', one(s))
     for w in cw:
-        cwby.setdefault(one(w[1]), []).append(w)
+        cwby.setdefault(nocrit(w[1]), []).append(w)
     C = dict(desc=col('parameter description'), ok=col('pass'), bad=col('fail'), na=col('na'), inputs=col('data inputs'))
 else:
     C = dict(desc=4, ok=5, bad=6, na=7, inputs=8)
@@ -40,7 +42,7 @@ for r in ws.iter_rows(min_row=2, values_only=True):
     if adapted:
         # matched by sub-parameter name, in order (the tabs can differ in length: a row listed twice in the main tab
         # and once in the criticality tab takes the same criticality and weightage both times)
-        k = one(r[1])
+        k = nocrit(r[1])
         seen[k] = seen.get(k, 0) + 1
         ws_ = cwby.get(k) or cwby.get(next((x for x in cwby if x[:25] == k[:25]), ''), [])
         assert ws_, ('sub-parameter missing from the criticality tab', k)
@@ -197,8 +199,22 @@ for r in rows:
         for rr in '23': r['wR'][rr] = 2.0; r['groupR'][rr] = 'Concern listening & probing'
     for rr in '123':
         if r['routeNA'][int(rr)]: r['critR'][rr] = False; r['wR'][rr] = 0.0
+# Scoring guide P-v13: only its 8 critical blocks (Route 1) can be critical; it names Product Safety, Hair Test and all
+# other CX (Active Listening ... Deflection) as never critical. The criticality tab still marks these YES.
+PV13_NOT_CRIT = {'1': CX('Active Listening') + [r['id'] for r in rows if norm(r['check']).startswith(norm('Route Identification'))]}
+PV13_NOT_CRIT_ALL = CX('Active Listening') + [r['id'] for r in rows if norm(r['check']) in (norm('Hair Test'), norm("Product Safety & Who Can't Use Guidance"))]
+for r in rows:
+    for rr in '123':
+        if r['id'] in PV13_NOT_CRIT_ALL or r['id'] in PV13_NOT_CRIT.get(rr, []):
+            r['critR'][rr] = False
+print('P-v13 not critical:', sorted(set(PV13_NOT_CRIT_ALL + PV13_NOT_CRIT['1'])))
 for r in rows:  # fields the existing views read
     r['crit'] = any(r['critR'].values())
+    # P-v13: "APPLICABILITY / NA FIRST" applies to every parameter, and Critical Fail only where a row is critical
+    al = [a for a in r['allowed'].split(' / ') if a != 'NA' and (a != 'Critical Fail' or r['crit'])]
+    # P-v13: "In every other case the most severe outcome is Fail (standard)": a critical row can also be a Normal Fail
+    if 'Critical Fail' in al and 'Normal Fail' not in al: al.insert(1, 'Normal Fail')
+    r['allowed'] = ' / '.join(al + ['NA'])
     r['cover'] = ' · '.join(r['passWhen'])
     r['failRule'] = ' · '.join(r['failWhen'])
     r['appliesWhen'] = r['applies'] + ('' if r['na'] in ('', '-') else ' · ' + r['na'])
@@ -400,6 +416,12 @@ ids_all_rows = {r['id'] for r in rows}
 for items, MAP in ((PRE, MAP_PRE), (REP, MAP_REP)):
     for (par, sub), rids in MAP.items():
         it = find(items, par, sub); assert rids and all(x in ids_all_rows for x in rids), (par, rids); it['rows'] += [x for x in rids if x not in it['rows']]
+# Scoring guide P-v13: Deflection / Active Listening and Overcomplication are never critical (the live Convin form agrees;
+# build/bau_forms.json is the older revised form that still marks them critical)
+for items in (PRE, REP):
+    for it in items:
+        if any(norm(it['par']).startswith(norm(k)) for k in ('Deflection', 'Active Listening', 'Overcomplication')) and it['crit']:
+            it['crit'] = False; print('P-v13 not critical on the form:', it['id'], it['par'])
 FORMS = {'1': dict(name='Presales new cx Consultation', routes='Route 1', items=PRE),
          '2': dict(name='Repeat Cx visit in store', routes='Routes 2–3', items=REP)}
 for k, f in FORMS.items():
@@ -408,7 +430,7 @@ for k, f in FORMS.items():
     f['unmapped'] = unm
     print('FORM', f['name'], 'items', len(f['items']), 'not on the form:', unm, '| items with no check:', [i['id'] for i in f['items'] if not i['rows']])
 
-rub = dict(forms=FORMS, framework='FINAL In-Store Auto-QA Framework · 14 Dec 2026 · Routes 1–3', fw='PF2', rows=rows, facts=facts, crm=crm,
+rub = dict(forms=FORMS, framework='Traya Framework — Luna (adapted) FL-v2.6 · 23 Dec 2026 · Routes 1–3', fw='FL26', rows=rows, facts=facts, crm=crm,
            rulings=rulings, decisions=QA_DECISIONS, notes=notes, edgeText=edgeText, hasina=[], open=[])
 json.dump(rub, open(OUT + '/rubric.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
