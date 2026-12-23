@@ -186,7 +186,15 @@ async function fullAudit(st,prog,ctl){await crmApply(st);const spkNote=await spk
     try{const k=expandAudit(await ask(build('AUDIT',AUDIT_TASK(miss,false),st),null,ctl));const by={};for(const r of(k.rows||[])){const id=normId(r.id);by[id]={...r,id,outcome:normStatus(r.outcome||r.status)}}
       j.rows=j.rows.map(r=>r.missing&&by[r.id]&&by[r.id].outcome?{...by[r.id],refilled:true}:r)}catch(e){if(e?.name==='AbortError'||e?.code==='aborted')throw e}
     const still=j.rows.filter(r=>r.missing).map(r=>r.id);if(still.length)(j.transcript_issues=j.transcript_issues||[]).push(`Not filled by GPT even after asking again: ${still.join(', ')}. Fill the rubric again before using this score.`)}
-  return j}
+  return oneCritPerBlock(j)}
+/* Scoring guide P-v13, "ONE-PER-BLOCK CHECK": each block (a line of the route's form) counts at most one critical; keep the
+   strongest and downgrade the rest to standard. GPT does not always do it, so the dashboard applies it: the critical kept is
+   the one GPT was most confident about (the first in row order on a tie); the others become Normal Fail, marked for review. */
+function oneCritPerBlock(j){const F=formOf(rkOf(segOf(j))||'1');if(!F||!j.rows)return j;const C={H:3,High:3,M:2,Med:2,L:1,Low:1};const G={};
+  j.rows.forEach((r,i)=>{if(r.outcome!=='Critical Fail')return;const it=F.items.find(x=>x.rows.includes(r.id));const k=it?it.par:'row '+r.id;(G[k]=G[k]||[]).push(i)});
+  const down=[];for(const[k,ix]of Object.entries(G)){if(ix.length<2)continue;const keep=ix.slice().sort((a,b)=>(C[j.rows[b].confidence]||0)-(C[j.rows[a].confidence]||0)||a-b)[0];
+    for(const i of ix)if(i!==keep){const r=j.rows[i];j.rows[i]={...r,outcome:'Normal Fail',critDowngraded:true,human_review:true,reasoning:'One critical per block (P-v13), was Critical Fail. '+(r.reasoning||'')};down.push(`${r.id} (${k}; ${j.rows[keep].id} kept)`)}}
+  if(down.length)(j.transcript_issues=j.transcript_issues||[]).push(`One critical per block (scoring guide P-v13): downgraded to Normal Fail ${down.join(', ')}.`);return j}
 async function fullAudit0(st,prog,ctl){
   if(!SPLIT)return normAudit(expandAudit(await ask(build('AUDIT',AUDIT_TASK(),st),prog,ctl)));
   const ids=RB.rows.map(r=>r.id),cut=ids.findIndex(id=>/^5\./.test(id)),A=ids.slice(0,cut),Bi=ids.slice(cut);

@@ -111,6 +111,7 @@ The current scoring guide is **P-v13** (23 Dec), paired with the framework sheet
 - only the guide's 8 critical blocks can be critical: Route Identification (Route 1), Hair Test, Product Safety, Active Listening / Deflection and Overcomplication are scored as non-critical, even where the criticality tab or the BAU forms still mark them critical;
 - every row allows NA ("NA first"), and a row that can be Critical can also be a Normal Fail;
 - an NA row gives the NA condition that was met.
+- the guide's one-critical-per-block check is also applied by the dashboard after each fill: if GPT gives two criticals in one block (a line of the route's form), the one it was most confident about stays critical and the others become Normal Fail, marked for review and listed under the call's transcript issues.
 
 ## Repository layout
 
