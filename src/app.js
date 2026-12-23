@@ -334,7 +334,7 @@ function reportHtml(ctx){ctx=ctx||curCtx();
   const CRMV=new Set((RB.crm||[]).filter(x=>x.key).map(x=>x.var));const crmNeed=id=>{const d=ROWDEF(id)||{};return(d.inputs||[]).filter(x=>CRMV.has(x)&&!/^Consultation route$/.test(x)).join(', ')||'CRM record for this check'};
   const secs=[];for(const r of all){const g=grp(r.id);let o=secs.find(x=>x.g===g);if(!o)secs.push(o={g,c:{}});o.c[r.outcome||'Not filled']=(o.c[r.outcome||'Not filled']||0)+1}
   const facts=RB.facts.map(f=>({...f,...(a.call_facts||[]).find(x=>x.n===f.n)})).filter(f=>f.answer!=null&&f.answer!=='');
-  const cmp=ctx.cmp?(()=>{const CR=ctx.cmp.rows.filter(r=>onForm(r.id,rk));if(!CR.length)return'';const b=conf(CR,'base'),c=conf(CR,'cur'),ab=acc(CR,'base'),an=acc(CR,'cur');const mm=CR.filter(r=>r.cur!==r.manual);
+  const cmp=ctx.cmp?(()=>{const CR=ctx.cmp.rows.filter(r=>onForm(r.id,rk));if(!CR.length)return'';const b=gconf(CR,'base',{audit:ctx.a,vars:ctx.vars}),c=gconf(CR,'cur',{audit:ctx.a,vars:ctx.vars}),ab=acc(CR,'base'),an=acc(CR,'cur');const mm=CR.filter(r=>r.cur!==r.manual);
     return `<h2>Auto QA vs manual auditor</h2>
     <div class="kp">${[['Agreement',`${ab.all}% → ${an.all}%`,'baseline → now'],['Recall',`${fmtP(b.recall)} → ${fmtP(c.recall)}`,'true pass ÷ (true pass + false fail)'],['Specificity',`${fmtP(b.spec)} → ${fmtP(c.spec)}`,'true fail ÷ (true fail + false pass)'],['Now',`${c.tp} / ${c.fn} / ${c.tn} / ${c.fp}`,'true pass / false fail / true fail / false pass']].map(([l,x,s])=>`<div><small>${l}</small><b>${esc(x)}</b><span>${esc(s)}</span></div>`).join('')}</div>
     ${mm.length?`<h3>Still different from the manual auditor (${mm.length})</h3><table><thead><tr><th style="width:44px">#</th><th>Check</th><th style="width:90px">Auto now</th><th style="width:90px">Manual</th><th>Manual comment</th></tr></thead><tbody>${mm.map(r=>`<tr><td class="id">${esc(r.id)}</td><td>${esc(checkName(r.id))}</td><td>${st(r.cur)}</td><td>${st(r.manual)}</td><td>${esc(r.comment||'')}</td></tr>`).join('')}</tbody></table>`:'<p>Every check scored by both now matches the manual auditor.</p>'}
@@ -535,7 +535,7 @@ const stageOf=st=>st.audit&&st.fw!==FW?'Uploaded':st.cmp?.done?'Calibrated':st.c
 function summaryOf(st){const cur=st.fw===FW,a=cur?(st.latest||st.audit):null;const rows=a&&RB?scored(a):[];const v=st.vars||{};const sc=scoreOf(rows,rkOf(segOf(a)||v.CONSULTATION_ROUTE));const codes={};
   for(const r of(st.fw===FW&&st.cmp?.rows)||[])if(r.base!==r.manual){const k=r.code||'?';codes[k]=(codes[k]||0)+1}
   return{key:st.id,id:v.CALL_ID||st.id,file:st.file||'',coach:v.COACH||'',store:v.STORE||'',seg:segOf(a)||(v.CONSULTATION_ROUTE&&v.CONSULTATION_ROUTE!=='UNKNOWN'?v.CONSULTATION_ROUTE:''),lang:v.TRANSCRIPT_LANGUAGE||'',fw:st.fw||'',old:!!st.audit&&!cur,dur:v.VISIT_DURATION||'',lines:st.tlines||(st.transcript||'').split('\n').filter(Boolean).length,trimmed:!!st.trimmed,pdf:st.trimmed?.pdf||'',
-    stage:stageOf(st),folder:st.folder||'',man:!!(st.manualRows?.length||String(st.manual||'').trim()),pass:sc.pass_rate,score:sc.call_score,esc:sc.escalate,out:Object.fromEntries(rows.map(r=>[r.id,r.outcome])),cmB:cur&&st.cmp?conf(st.cmp.rows,'base'):null,cmN:cur&&st.cmp?conf(st.cmp.rows,'cur'):null,base:cur?st.cmp?.base?.all??null:null,now:cur&&st.cmp?acc(st.cmp.rows,'cur').all:null,codes,ver:st.ver||'',spk:spkSum(st),created:st.created||0,updated:Date.now()}}
+    stage:stageOf(st),folder:st.folder||'',man:!!(st.manualRows?.length||String(st.manual||'').trim()),pass:sc.pass_rate,score:sc.call_score,esc:sc.escalate,out:Object.fromEntries(rows.map(r=>[r.id,r.outcome])),cmB:cur&&st.cmp?gconf(st.cmp.rows,'base',st):null,cmN:cur&&st.cmp?gconf(st.cmp.rows,'cur',st):null,base:cur?st.cmp?.base?.all??null:null,now:cur&&st.cmp?acc(st.cmp.rows,'cur').all:null,codes,ver:st.ver||'',spk:spkSum(st),created:st.created||0,updated:Date.now()}}
 function upsertIdx(sum){const i=IDX.findIndex(x=>x.key===sum.key);if(i>=0)IDX[i]=sum;else IDX.unshift(sum);fillCallsSelect();renderPipeline()}
 function fillCallsSelect(){const el=$('#calls');el.innerHTML='<option value="">No call open</option>'+[...IDX].sort((a,b)=>(b.created||b.updated)-(a.created||a.updated)).map(c=>`<option value="${esc(c.key)}">${esc(c.id)} · ${esc(c.stage)}</option>`).join('');el.value=S.id&&IDX.some(c=>c.key===S.id)?S.id:''}
 function allCalls(){const list=IDX.map(x=>({...x}));if(S.audit&&S.id&&RB){const cur=summaryOf(S);const i=list.findIndex(c=>c.key===cur.key);if(i>=0)list[i]=cur;else list.unshift(cur)}
@@ -583,8 +583,8 @@ function renderOverview(){
     ${kpi('Average audit score',avgS==null?'–':avgS+'%',withS.length<n?`${withS.length} of ${n} calls have a route`:'Out of 100 marks')}
     ${kpi('Calls with a critical fail',`${cfc} of ${n}`,Math.round(cfc/n*100)+'% of calls',cfc?'alarm':'')}
     ${kpi('Auto vs manual agreement',accNow==null?'–':accNow+'%',accNow==null?'Compare a manual audit to measure it':`Baseline ${accBase}% · target 90–95%`,accNow!=null&&accNow>=90?'hero':'')}
-    ${kpi('Recall',fmtP(PN.recall),PN.recall==null?'Pass = positive · needs a compared call':`Baseline ${fmtP(PB.recall)} · ${PN.fn} false fail${PN.fn===1?'':'s'}, all compared calls`,PN.recall!=null&&PN.recall<90?'alarm':'')}
-    ${kpi('Specificity',fmtP(PN.spec),PN.spec==null?'Fail caught · needs a compared call':`Baseline ${fmtP(PB.spec)} · ${PN.fp} false pass${PN.fp===1?'':'es'}, all compared calls`,PN.spec!=null&&PN.spec<90?'alarm':'')}
+    ${kpi('Recall',fmtP(PN.recall),PN.recall==null?'Pass = positive · needs a compared call':`Baseline ${fmtP(PB.recall)} · ${PN.fn} false fail block${PN.fn===1?'':'s'}, all compared calls`,PN.recall!=null&&PN.recall<90?'alarm':'')}
+    ${kpi('Specificity',fmtP(PN.spec),PN.spec==null?'Fail caught · needs a compared call':`Baseline ${fmtP(PB.spec)} · ${PN.fp} false pass block${PN.fp===1?'':'s'}, all compared calls`,PN.spec!=null&&PN.spec<90?'alarm':'')}
     ${kpi('Calibration rules',String(ad),`adopted · ${pv} provisional · ${cfR} conflict`)}
   </div>
   <div class="cols">
@@ -832,6 +832,9 @@ function gtAuto(name,st){const a=st.audit;const rk=rkOf(segOf(a));const B=bauOf(
   if(it)return stTxt(it);
   const id=gtCheck(name);if(!id)return null;const r=rowsOf(a).find(x=>x.id===id);if(!r||!r.outcome)return null;return r.outcome==='Normal Fail'?'Fail':r.outcome==='Needs CRM'?'NA':r.outcome}
 const gtNorm=v=>{const t=String(v||'').trim().toLowerCase();return !t?'':/^crit/.test(t)?'Critical Fail':/^(fail|no|n|normal fail)$/.test(t)?'Fail':/^(pass|yes|y)$/.test(t)?'Pass':/^n\.?a\.?$/.test(t)?'NA':'?'};
+function gtItem(name,rk){const F=formOf(rk);if(!F)return null;const n=nrm(String(name).replace(/^cx:\s*/i,''));if(!n)return null;const subN=x=>nrm(String(x).split(':')[0]);
+  for(const pre of['review','activelistening'])if(n.startsWith(pre))return F.items.find(i=>nrm(i.par).startsWith(pre))||null;
+  return F.items.find(i=>i.subs.some(x=>{const l=subN(x);return l&&(l===n||(l.length>=6&&n.length>=6&&(l.includes(n)||n.includes(l))))}))||F.items.find(i=>{const p=nrm(i.par);return p===n||(n.length>=6&&(p.includes(n)||n.includes(p)))})||null}
 async function gtBuild(name,tabs){const info=$('#gtInfo');let tab=null,hi=-1,ci=-1;
   for(const[tn,t0]of tabs){const t=t0.map(r=>Array.from(r||[],c=>c==null?'':String(c)));const h=t.slice(0,12).findIndex(r=>r.some(c=>CASEH.test(String(c).trim())));if(h>=0){tab=[tn,t];hi=h;ci=t[h].findIndex(c=>CASEH.test(String(c).trim()));break}}
   if(!tab){info.textContent='No Case ID / Call ID column was found in this sheet.';return}
@@ -843,7 +846,7 @@ async function gtBuild(name,tabs){const info=$('#gtInfo');let tab=null,hi=-1,ci=
     if(paired){if(/^auto( qa)?( status)?$/i.test(sub[j]||''))cols.push({j,name:H[j]||H[j-1]||'',man:/^manual/i.test(sub[j+1]||'')?j+1:-1})}
     else{const h=H[j]||'';if(!h||GT_META.test(h))continue;cols.push({j,name:h,man:j})}}
   const out=t.map(r=>[...r]);const res=[];let agree=0,tot=0,unknown=new Set();const comb=[];const metaCols=[];{const firstP=Math.min(...cols.map(c=>c.j));for(let j=0;j<firstP;j++)metaCols.push(j)}
-  const AU=GTAUTO;for(let r=first;r<t.length;r++){const cid=String(t[r][ci]||'').trim();if(!cid)continue;let c=null,st=null,av=null;
+  const BLK={};const AU=GTAUTO;for(let r=first;r<t.length;r++){const cid=String(t[r][ci]||'').trim();if(!cid)continue;let c=null,st=null,av=null;
     if(AU){av=AU.rows.get(caseKey(cid))||[...AU.rows.entries()].find(([k])=>k.length>=5&&caseKey(cid).length>=5&&(k.includes(caseKey(cid))||caseKey(cid).includes(k)))?.[1];if(!av){res.push({cid,status:'Not in the auto QA audits sheet'});continue}c={id:cid}}
     else{c=matchCase(cid);if(!c){res.push({cid,status:'No audited call with this Case ID'});continue}st=await loadCallState(c.key);if(!st?.audit){res.push({cid,call:c.id,status:'Rubric not filled yet'});continue}}
     let a=0,n=0;const diff=[];const crow={meta:metaCols.map(j=>t[r][j]),pairs:[]};
@@ -851,8 +854,13 @@ async function gtBuild(name,tabs){const info=$('#gtInfo');let tab=null,hi=-1,ci=
       if(paired){out[r][col.j]=v;const m=gtNorm(t[r][col.man]);if(m&&m!=='?'){n++;const same=(/Fail/.test(v)===(m!=='Pass'&&m!=='NA'))&&((v==='NA')===(m==='NA'));if(same)a++;else diff.push(col.name+': auto '+v+' / manual '+m)}}
       else{const m=gtNorm(t[r][col.j]);out[r][col.j]=v;if(m&&m!=='?'){n++;const same=(/Fail/.test(v)===(m!=='Pass'&&m!=='NA'))&&((v==='NA')===(m==='NA'));if(same)a++;else diff.push(col.name+': auto '+v+' / manual '+m)}}}
     if(!paired){const qi=H.findIndex(h=>/^(qa ?name|auditor)$/i.test(h));if(qi>=0)out[r][qi]='Auto QA';const ri=H.findIndex(h=>/^route/i.test(h));if(ri>=0&&st)out[r][ri]=(segOf(st.audit)||'').replace(/\D/g,'')||out[r][ri]}
+    if(st){/* block verdicts, the way the manual auditor scores (group-level) */const rk=rkOf(segOf(st.audit));const Bq=bauOf(scored(st.audit).filter(x=>onForm(x.id,rk)),rk);const agg=v=>v.some(x=>/Fail/.test(x))?'Fail':v.includes('Pass')?'Pass':'';
+      const autoB={},manB={},catB={};for(const i of(Bq?.items||[])){(autoB[i.par]=autoB[i.par]||[]).push(stTxt(i));catB[i.par]=i.cat}
+      cols.forEach((col,k)=>{const it=gtItem(col.name,rk);if(!it)return;(manB[it.par]=manB[it.par]||[]).push(crow.pairs[k][1])});
+      for(const[b,mv]of Object.entries(manB)){const m=agg(mv),av=agg(autoB[b]||[]);if(!m||!av)continue;const x=BLK[b]=BLK[b]||{cat:catB[b]||'',n:0,ok:0,tp:0,fn:0,tn:0,fp:0};x.n++;if(m===av)x.ok++;
+        if(m==='Pass'&&av==='Pass')x.tp++;else if(m==='Pass')x.fn++;else if(av==='Fail')x.tn++;else x.fp++}}
     crow.agree=n?`${a} / ${n}`:'';crow.diff=diff.join('; ');comb.push(crow);agree+=a;tot+=n;res.push({cid,call:c.id,status:'Filled',score:st&&(()=>{const B=bauOf(scored(st.audit).filter(x=>onForm(x.id,rkOf(segOf(st.audit)))),rkOf(segOf(st.audit)));return B?`${B.earned} / ${B.possible}`:''})(),agree:n?`${a} / ${n}`:'',diff})}
-  GTOUT=null;GTOUT={ci,comb,metaHead:metaCols.map(j=>H[j]),parNames:cols.map(c=>c.name),name,tab:tab[0],paired,hi,first,head:t.slice(0,first),out,res,cols:cols.map(c=>c.j),manCols:cols.map(c=>c.man),agree,tot,unknown:[...unknown],at:Date.now()};
+  GTOUT=null;GTOUT={ci,comb,metaHead:metaCols.map(j=>H[j]),parNames:cols.map(c=>c.name),name,tab:tab[0],paired,hi,first,head:t.slice(0,first),out,res,cols:cols.map(c=>c.j),manCols:cols.map(c=>c.man),agree,tot,unknown:[...unknown],blocks:BLK,at:Date.now()};
   {const k=res.filter(r=>r.status==='Filled').length;info.textContent=k?`${k} call${k===1?'':'s'} compared.`:'No call in the dashboard matches this sheet.'};renderGt();if(db)try{await db.doc('meta/gtout').set(JSON.parse(JSON.stringify(GTOUT)))}catch(_){}
   await manualFromTabs(name,tabs)}
 async function readSheetTabs(raw,label){const info=$('#gtInfo');const id=(String(raw).match(/\/d\/([A-Za-z0-9_-]{20,})/)||[])[1]||String(raw).trim();
@@ -880,9 +888,15 @@ async function gtFromFile(file){const info=$('#gtInfo');info.classList.add('puls
     await gtBuild(file.name.replace(/\.(xlsx|xls|csv)$/i,''),wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,dateNF:'dd-mm-yyyy'})]))}
   catch(e){info.textContent='Could not read '+file.name+': '+(e.message||e)}finally{info.classList.remove('pulse')}}
 const gtCls=v=>({Pass:'Pass','Fail':'NF','Critical Fail':'CF',NA:'NA','Needs CRM':'CRM'}[v]||'');
+function gtBlocksHtml(G){const B=G.blocks||{};const E=Object.entries(B).filter(([,x])=>x.n);if(!E.length)return'';const T=E.reduce((o,[,x])=>{for(const k of['n','ok','tp','fn','tn','fp'])o[k]+=x[k];return o},{n:0,ok:0,tp:0,fn:0,tn:0,fp:0});
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';const row=([b,x])=>`<tr><td>${esc(b)}</td><td class="num"><b>${pct(x.ok,x.n)}</b></td><td class="num">${x.ok} / ${x.n}</td><td class="num">${x.tn+x.fp?`${x.tn} of ${x.tn+x.fp}`:'–'}</td><td class="num">${x.fn}</td></tr>`;
+  const tab=(cat,title)=>{const r=E.filter(([,x])=>(cat==='CX'?/^CX/i.test(x.cat):!/^CX/i.test(x.cat))).sort((a,b)=>b[1].ok/b[1].n-a[1].ok/a[1].n||b[1].n-a[1].n);return r.length?`<div><h3 style="margin:8px 0 4px">${title}</h3><div class="scroll"><table class="stack"><thead><tr><th>Block</th><th class="num">Match</th><th class="num">Calls</th><th class="num">Manual fails caught</th><th class="num">False fails</th></tr></thead><tbody>${r.map(row).join('')}</tbody></table></div></div>`:''};
+  return `<div class="kpis" style="margin:4px 0 12px">${kpi('Block verdicts matching',pct(T.ok,T.n),`${T.ok} of ${T.n} comparable block verdicts`)}${kpi('Recall (by block)',pct(T.tp,T.tp+T.fn),`${T.fn} false fail${T.fn===1?'':'s'}: auto failed a block the manual auditor passed`)}${kpi('Specificity (by block)',pct(T.tn,T.tn+T.fp),`${T.fp} false pass${T.fp===1?'':'es'}: auto passed a block the manual auditor failed`,T.tn+T.fp&&T.tn/(T.tn+T.fp)<0.9?'alarm':'')}</div>
+  <div class="card"><div class="cardh"><h2>Match with manual QA by block, highest to lowest</h2><p class="note">Each block is one group on the manual auditor's form; her verdicts are group-level, so a block fails on either side if any part of it fails. Blocks the manual auditor left NA or blank are left out.</p></div><div class="cols">${tab('CX','CX block')}${tab('P','Process block')}</div></div>`}
 function renderGt(){const el=$('#gtOut');if(!el)return;if(!GTOUT){el.innerHTML='';return}const G=GTOUT,auto=new Set(G.cols);
   const filled=G.res.filter(r=>r.status==='Filled');
   el.innerHTML=`<div class="row" style="margin:4px 0 12px"><button class="btn" id="gtDl" type="button">Download Excel</button><button class="btn" id="gtComb" type="button">Google Sheet</button>${G.sheetUrl?`<a class="btn ghost" href="${esc(G.sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet</a>`:''}<button class="btn" data-go="compare" type="button">Feedback review</button>${G.tot?`<span class="note"><b>${pc1(G.agree,G.tot)}%</b> match · ${G.res.filter(r=>r.status==='Filled').length} calls</span>`:''}</div>
+  ${gtBlocksHtml(G)}
   ${G.unknown.length?`<p class="note bad">Columns not matched to a rubric parameter (left as they are): ${esc(G.unknown.join(', '))}</p>`:''}
   <div class="scroll" style="max-height:70vh"><table class="stack gt"><thead>${G.head.map(r=>`<tr>${r.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</thead><tbody>${G.out.slice(G.first).filter(r=>r.some(c=>String(c).trim())&&(G.ci==null||filled.some(f=>f.cid===String(r[G.ci]||'').trim()))).map(r=>`<tr>${r.map((c,j)=>{if(!auto.has(j))return `<td>${esc(c)}</td>`;const k=G.cols.indexOf(j),mi=G.manCols[k];const m=gtNorm(G.paired?r[mi]:null);const orig=G.paired?m:'';const cls=G.paired&&m&&m!=='?'?((/Fail/.test(c)===(m!=='Pass'&&m!=='NA'))&&((c==='NA')===(m==='NA'))?'gtok':'gtbad'):'';return `<td class="${cls}"><span class="st ${gtCls(c)}">${esc(c)}</span></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
   ${filled.length?`<details style="margin-top:12px"><summary>Per call: score and differences</summary><div class="scroll"><table class="stack"><thead><tr><th>Case ID</th><th>Call</th><th class="num">Auto audit score</th><th class="num">Match</th><th>Different</th></tr></thead><tbody>${filled.map(r=>`<tr><td><b>${esc(r.cid)}</b></td><td>${esc(r.call)}</td><td class="num">${esc(r.score)}</td><td class="num">${esc(r.agree||'–')}</td><td class="note">${esc(r.diff.join(' · ')||'none')}</td></tr>`).join('')}</tbody></table></div></details>`:''}`}
@@ -951,6 +965,15 @@ const fmtP=v=>v==null?'–':v+'%';
 function vclass(a,m){if(m==='Pass'&&a==='Pass')return'True pass';if(m==='Pass'&&isF(a))return'False fail';if(isF(m)&&isF(a))return'True fail';if(isF(m)&&a==='Pass')return'False pass';return''}
 function conf(rows,k){const key=k==='base'?'base':'cur';const t={tp:0,fn:0,tn:0,fp:0,ex:0};
   for(const r of rows){const v=vclass(r[key],r.manual);if(v==='True pass')t.tp++;else if(v==='False fail')t.fn++;else if(v==='True fail')t.tn++;else if(v==='False pass')t.fp++;else t.ex++}
+  return{...t,recall:pc1(t.tp,t.tp+t.fn),spec:pc1(t.tn,t.tn+t.fp)}}
+/* Recall and specificity by BLOCK, the way the manual auditor scores: her verdicts are group-level on the Convin form
+   (sub-parameters in a group share the group verdict). Each compared check is put in its form block; a block fails on
+   either side if any of its compared checks fails, passes if any passes, else it is left out. */
+const blockOfId=(id,rk)=>{const F=formOf(rk);const it=F?.items.find(i=>i.rows.includes(id));return it?it.par:'#'+id};
+function gconf(rows,k,st){const key=k==='base'?'base':'cur';const rk=rkOf(segOf(st?.latest||st?.audit)||st?.vars?.CONSULTATION_ROUTE);const B={};
+  for(const r of rows){const b=blockOfId(r.id,rk);const g=B[b]=B[b]||{a:[],m:[]};g.a.push(r[key]);g.m.push(r.manual)}
+  const agg=v=>v.some(isF)?'Fail':v.includes('Pass')?'Pass':'';const t={tp:0,fn:0,tn:0,fp:0,ex:0};
+  for(const g of Object.values(B)){const v=vclass(agg(g.a),agg(g.m));if(v==='True pass')t.tp++;else if(v==='False fail')t.fn++;else if(v==='True fail')t.tn++;else if(v==='False pass')t.fp++;else t.ex++}
   return{...t,recall:pc1(t.tp,t.tp+t.fn),spec:pc1(t.tn,t.tn+t.fp)}}
 function busy(b){running=b;syncBtns();$('#cmpProg').classList.toggle('pulse',b);if(b&&!$('#cmpProg').textContent)$('#cmpProg').textContent='Working…';if(!b)$('#cmpProg').textContent=''}
 function nextCal(){const n=[...ALLCAL,...Object.keys(RULES)].map(k=>parseInt(k.replace(/\D/g,''),10)).filter(Number.isFinite);return 'CAL-'+String((n.length?Math.max(...n):0)+1).padStart(3,'0')}
@@ -1133,13 +1156,13 @@ function renderCompare(){renderMsrc();
   $('#mSrc').textContent='';
   $('#manualWrap').hidden=!!S.manualRows;
   const c=S.cmp;if(!c){$('#cmpOut').innerHTML='';$('#cmpKpi').innerHTML=S.audit?((S.manualRows?.length||String(S.manual||'').trim())?'':emptyCard('No manual audit for this call','Load the manual QA sheet to compare it.','manual','Load manual QA sheet')):!S.id?emptyCard('No call open',`Choose a call under “Open call”.`,'',''):emptyCard('Rubric not filled yet','Fill this call’s rubric first.','calls','Upload transcripts');syncBtns();return}
-  const now=acc(c.rows,'cur');const cb=conf(c.rows,'base'),cn=conf(c.rows,'cur');const fm=c.facts?c.facts.filter(f=>f.match).length:null;
+  const now=acc(c.rows,'cur');const cb=gconf(c.rows,'base',S),cn=gconf(c.rows,'cur',S);const fm=c.facts?c.facts.filter(f=>f.match).length:null;
   const its=S.log.filter(l=>l.t==='it'||l.t==='verify'||l.t==='pass').slice().reverse();
   $('#cmpKpi').innerHTML=`<div class="kpis">${kpi('Agreement now',now.all+'%',`Baseline ${c.base.all}% · ${now.n} checks scored by both`,now.all>=90?'hero':'')}${kpi('Critical checks',now.crit+'%',`Baseline ${c.base.crit}%`)}${kpi('Call facts agree',fm==null?'–':`${fm} of ${c.facts.length}`,fm==null?'Manual audit had no call facts':'Latest audit')}${kpi('Recall',fmtP(cn.recall),`Baseline ${fmtP(cb.recall)} · ${cn.fn} false fail${cn.fn===1?'':'s'}`,cn.recall!=null&&cn.recall<90?'alarm':'')}${kpi('Specificity',fmtP(cn.spec),`Baseline ${fmtP(cb.spec)} · ${cn.fp} false pass${cn.fp===1?'':'es'}`,cn.spec!=null&&cn.spec<90?'alarm':'')}${kpi('Still disagree',String(c.rows.filter(r=>r.state!=='match').length),'parameters that differ from the manual auditor')}</div>`;
   const cell=(lab,b,n,bad)=>`<td><b class="${bad&&n?'bad':''}" style="font:600 20px 'Space Grotesk',sans-serif">${n}</b> <span class="note">${esc(lab)}${b!==n?` · baseline ${b}`:''}</span></td>`;
   const ids=v=>c.rows.filter(r=>vclass(r.cur,r.manual)===v).map(r=>r.id).join(', ')||'none';
   $('#cmpOut').innerHTML=`
-  <div class="card"><div class="cardh"><h2>Recall and specificity</h2></div>
+  <div class="card"><div class="cardh"><h2>Recall and specificity, by block</h2><p class="note">Counted per form block, the way the manual auditor scores (her verdicts are group-level).</p></div>
     <div class="scroll"><table class="stack"><thead><tr><th></th><th>Auto: Pass</th><th>Auto: Fail</th><th class="num">Rate now</th></tr></thead><tbody>
       <tr><th scope="row">Manual: Pass</th>${cell('true pass',cb.tp,cn.tp)}${cell('false fail',cb.fn,cn.fn,1)}<td class="num"><b>${fmtP(cn.recall)}</b><div class="note">recall · was ${fmtP(cb.recall)}</div></td></tr>
       <tr><th scope="row">Manual: Fail</th>${cell('false pass',cb.fp,cn.fp,1)}${cell('true fail',cb.tn,cn.tn)}<td class="num"><b>${fmtP(cn.spec)}</b><div class="note">specificity · was ${fmtP(cb.spec)}</div></td></tr>
