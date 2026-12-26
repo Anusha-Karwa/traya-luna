@@ -1881,7 +1881,7 @@ let BQ=[];
 async function loopCall(key){await openCall(key,true);if(S.id!==key)return;show('compare');if(S.audit&&!S.cmp&&(S.manualRows||S.manual.trim()))await runCompare()}
 
 /* ---------- ui ---------- */
-function show(v){VIEW=v;if(v==='reports'&&!ASV&&mcpNS)setTimeout(loadAutoSheet,0);for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+v);for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-current',b.dataset.v===v);document.body.classList.toggle('withlog',false);readForm(true);if(v==='overview')renderOverview();if(v==='setup')varChips();titles();scrollTo({top:0})}
+function show(v){VIEW=v;if(v==='reports'&&!ASV&&mcpNS)setTimeout(loadAutoSheet,0);for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id==='v-'+v);for(const b of document.querySelectorAll('#nav button'))b.setAttribute('aria-current',b.dataset.v===v);document.body.classList.toggle('withlog',false);readForm(true);if(v==='overview')renderOverview();if(v==='setup')varChips();/* the open call's comparison and fix proposals (they start when the page is shown) */if(v==='compare'&&S.cmp)renderCompare();titles();scrollTo({top:0})}
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v)show(b.dataset.v);else if(b.dataset.go)show(b.dataset.go);
